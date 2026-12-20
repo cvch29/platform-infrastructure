@@ -1,5 +1,5 @@
 output "name" {
-  description = "Nombre (platform.keyVault.name en platform-charts)."
+  description = "Nombre (platform.keyVault.name en platform-gitops-aks)."
   value       = module.key_vault.name
 }
 

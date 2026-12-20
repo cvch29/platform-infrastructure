@@ -60,14 +60,14 @@ Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se r
 
    La GitHub App de plataforma necesita `contents: read` en `platform-terraform-modules`.
 5. Lanzar deploy manual con `stack: all`, en el orden `shared`, `dev`, `qa`, `prod`, `tools`. En el PR, lo que aún no existe se planifica con valores simulados (`stacks/mocks.hcl`); el apply nunca los usa.
-6. Después de AKS, instalar las herramientas con `platform-charts/scripts/bootstrap.sh <env> rg-aks-<env> aks-platform-<env>`. Tras `identities`, copiar los client ID a `AZURE_CLIENT_ID_{CI,DEV,QA}` y al environment `prod` de los servicios, y los IDs de las identidades a `SELFSERVICE_AZURE_IDENTITIES`. Tras `workload-identities`, copiar cada client ID (`client_ids`) a `platform.keyVault.clientId` en `platform-charts/envs/<ambiente>/<servicio>/values.yaml`, junto con `platform.keyVault.name` (output `name` de `key-vault`) y `tenantId`.
+6. Después de AKS, instalar Argo CD y las herramientas con platform-workflows → Actions → `platform-tools-bootstrap` (`environment`). Tras `identities`, copiar los client ID a `AZURE_CLIENT_ID_{CI,DEV,QA}` y al environment `prod` de los servicios, y los IDs de las identidades a `SELFSERVICE_AZURE_IDENTITIES`. Tras `workload-identities`, copiar cada client ID (`client_ids`) a `platform.keyVault.clientId` en `platform-gitops-aks/envs/<ambiente>/<servicio>/values.yaml`, junto con `platform.keyVault.name` (output `name` de `key-vault`) y `tenantId`.
 
 Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del primer apply.
 
 ## Agregar
 
 - **Un stack a un ambiente**: crear `environments/<ambiente>/<stack>/terragrunt.hcl`.
-- **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` en `environments/<ambiente>/workload-identities/terragrunt.hcl` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos).
+- **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` en `environments/<ambiente>/workload-identities/terragrunt.hcl` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos, con el nombre completo en Key Vault, prefijo incluido: `ms-orders-nodejs--db-password`).
 - **Un stack nuevo**: carpeta en `stacks/` con su `unit.hcl`, `scripts/sync-common.sh`, `scripts/lock.sh` y la opción en `deploy.yml`.
 
 ## En tu equipo

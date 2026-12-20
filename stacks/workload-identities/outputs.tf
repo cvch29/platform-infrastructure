@@ -1,5 +1,5 @@
 output "client_ids" {
-  description = "Client ID de cada servicio (platform.keyVault.clientId en platform-charts/envs/<ambiente>/<servicio>/values.yaml)."
+  description = "Client ID de cada servicio (platform.keyVault.clientId en platform-gitops-aks/envs/<ambiente>/<servicio>/values.yaml)."
   value       = { for k, w in module.workload : k => w.client_id }
 }
 
