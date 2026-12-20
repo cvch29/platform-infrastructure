@@ -1,0 +1,20 @@
+repos:
+  - repo: local
+    hooks:
+      - id: terraform-fmt
+        name: terraform fmt
+        entry: terraform fmt
+        language: system
+        files: \.(tf|tftest\.hcl)$
+      - id: terragrunt-fmt
+        name: terragrunt hcl fmt
+        entry: terragrunt hcl fmt
+        language: system
+        files: \.hcl$
+        pass_filenames: false
+      - id: common
+        name: common.tf igual en todos los stacks
+        entry: scripts/sync-common.sh --check
+        language: system
+        files: ^stacks/.*common\.tf
+        pass_filenames: false

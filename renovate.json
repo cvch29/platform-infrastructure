@@ -1,0 +1,9 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
+  "labels": ["dependencies"],
+  "packageRules": [
+    { "matchManagers": ["terraform"], "matchDepTypes": ["module"], "groupName": "platform-terraform-modules" },
+    { "matchManagers": ["terraform"], "matchUpdateTypes": ["major"], "dependencyDashboardApproval": true }
+  ]
+}

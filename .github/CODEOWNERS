@@ -1,0 +1,4 @@
+*                   @cvch29/devsecops
+/environments/prod/  @cvch29/devsecops @cvch29/arquitectura
+/policy/             @cvch29/devsecops @cvch29/seguridad
+/scripts/bootstrap.sh @cvch29/devsecops @cvch29/seguridad

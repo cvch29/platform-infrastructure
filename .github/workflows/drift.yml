@@ -1,0 +1,60 @@
+name: drift
+
+on:
+  schedule:
+    - cron: "0 10 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drift
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.r.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Terragrunt
+        uses: cvch29/platform-actions/platform-engineering/terragrunt-setup@main
+      - name: Stacks
+        id: r
+        run: |
+          set -euo pipefail
+          terragrunt find --json --dependencies --reading --log-disable > "$RUNNER_TEMP/units.json"
+          python3 scripts/resolve.py "$RUNNER_TEMP/units.json" all
+
+  plan:
+    name: Plan
+    needs: resolve
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: cvch29/platform-workflows/.github/workflows/platform-infra-stack.yml@main
+    with:
+      environment: ${{ matrix.environment }}
+      stack: ${{ matrix.stack }}
+      command: plan
+      notify-drift: true
+      tfstate-resource-group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+      tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+      platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+      runner: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}

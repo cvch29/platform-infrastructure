@@ -1,0 +1,123 @@
+name: pr
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: CI
+    permissions:
+      contents: read
+    uses: cvch29/platform-workflows/.github/workflows/platform-terraform-ci.yml@main
+    with:
+      root: stacks
+      require-lockfile: true
+      terragrunt-directory: environments
+      checkov: false
+      modules-repository: platform-terraform-modules
+      platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+
+  resolve:
+    name: Resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.r.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scripts
+        run: |
+          set -euo pipefail
+          scripts/sync-common.sh --check
+          (cd scripts && python3 -m unittest -q test_resolve)
+      - name: Setup Terragrunt
+        uses: cvch29/platform-actions/platform-engineering/terragrunt-setup@main
+      - name: Affected stacks
+        id: r
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          terragrunt find --json --dependencies --reading --log-disable > "$RUNNER_TEMP/units.json"
+          git diff --name-only "$BASE...HEAD" > "$RUNNER_TEMP/files.txt"
+          python3 scripts/resolve.py "$RUNNER_TEMP/units.json" changed < "$RUNNER_TEMP/files.txt"
+
+  plan:
+    name: Plan
+    needs: resolve
+    if: needs.resolve.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: cvch29/platform-workflows/.github/workflows/platform-infra-stack.yml@main
+    with:
+      environment: ${{ matrix.environment }}
+      stack: ${{ matrix.stack }}
+      command: plan
+      mock-dependencies: true
+      max-monthly-increase: ${{ vars.INFRA_MAX_MONTHLY_INCREASE }}
+      tfstate-resource-group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+      tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+      platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+      runner: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+
+  cost:
+    name: Cost
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      HAS_INFRACOST: ${{ secrets.INFRACOST_API_KEY != '' }}
+    steps:
+      - name: Download reports
+        if: env.HAS_INFRACOST == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: infracost-*
+          path: reports
+      - name: Comment
+        if: env.HAS_INFRACOST == 'true'
+        uses: cvch29/platform-actions/platform-engineering/terraform-cost-comment@main
+        with:
+          reports-dir: reports
+          pull-request: ${{ github.event.pull_request.number }}
+          github-token: ${{ github.token }}
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+  gate:
+    name: PR gate
+    needs: [ci, resolve, plan]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check results
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'all(. == "success" or . == "skipped")' <<< "$RESULTS"

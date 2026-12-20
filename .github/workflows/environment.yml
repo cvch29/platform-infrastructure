@@ -1,0 +1,105 @@
+name: environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "shared | dev | qa | prod | tools."
+        type: string
+        required: true
+      layers:
+        description: "JSON {\"1\": [stacks], \"2\": [...], \"3\": [...]} (scripts/resolve.py)."
+        type: string
+        required: true
+      command:
+        description: "plan | apply."
+        type: string
+        required: true
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY:
+        description: "Llave privada de la GitHub App de plataforma."
+        required: true
+      INFRACOST_API_KEY:
+        description: "API key de Infracost."
+        required: false
+      TEAMS_WEBHOOK_URL:
+        description: "Webhook de Teams."
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  base:
+    name: Base
+    if: fromJSON(inputs.layers)['1'][0] != null
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: ${{ fromJSON(inputs.layers)['1'] }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: cvch29/platform-workflows/.github/workflows/platform-infra-stack.yml@main
+    with:
+      environment: ${{ inputs.environment }}
+      stack: ${{ matrix.stack }}
+      command: ${{ inputs.command }}
+      tfstate-resource-group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+      tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+      platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+      runner: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+
+  services:
+    name: Servicios
+    needs: [base]
+    if: ${{ !cancelled() && !failure() && fromJSON(inputs.layers)['2'][0] != null }}
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: ${{ fromJSON(inputs.layers)['2'] }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: cvch29/platform-workflows/.github/workflows/platform-infra-stack.yml@main
+    with:
+      environment: ${{ inputs.environment }}
+      stack: ${{ matrix.stack }}
+      command: ${{ inputs.command }}
+      tfstate-resource-group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+      tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+      platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+      runner: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+
+  identities:
+    name: Identidades
+    needs: [base, services]
+    if: ${{ !cancelled() && !failure() && fromJSON(inputs.layers)['3'][0] != null }}
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: ${{ fromJSON(inputs.layers)['3'] }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: cvch29/platform-workflows/.github/workflows/platform-infra-stack.yml@main
+    with:
+      environment: ${{ inputs.environment }}
+      stack: ${{ matrix.stack }}
+      command: ${{ inputs.command }}
+      tfstate-resource-group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+      tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+      platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+      runner: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}

@@ -1,0 +1,150 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "stacks/**"
+      - "environments/**"
+      - "root.hcl"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Ambiente"
+        type: choice
+        options: [shared, dev, qa, prod, tools]
+        required: true
+      stack:
+        description: "Stack"
+        type: choice
+        options: [all, foundation, registry, key-vault, aks, apim, functions, data, identities, workload-identities]
+        default: all
+        required: true
+      command:
+        description: "plan = solo ver · apply = desplegar"
+        type: choice
+        options: [plan, apply]
+        default: plan
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      layers: ${{ steps.r.outputs.layers }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Terragrunt
+        uses: cvch29/platform-actions/platform-engineering/terragrunt-setup@main
+      - name: Stacks
+        id: r
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          STACK: ${{ inputs.stack }}
+        run: |
+          set -euo pipefail
+          terragrunt find --json --dependencies --reading --log-disable > "$RUNNER_TEMP/units.json"
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            python3 scripts/resolve.py "$RUNNER_TEMP/units.json" select "$ENVIRONMENT" "$STACK"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            git diff --name-only "$BEFORE" HEAD > "$RUNNER_TEMP/files.txt"
+            python3 scripts/resolve.py "$RUNNER_TEMP/units.json" changed < "$RUNNER_TEMP/files.txt"
+          else
+            python3 scripts/resolve.py "$RUNNER_TEMP/units.json" all
+          fi
+
+  shared:
+    name: shared
+    needs: [resolve]
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: shared
+      layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).shared) }}
+      command: ${{ inputs.command || 'apply' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+
+  dev:
+    name: dev
+    needs: [resolve, shared]
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: dev
+      layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).dev) }}
+      command: ${{ inputs.command || 'apply' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+
+  qa:
+    name: qa
+    needs: [resolve, shared, dev]
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: qa
+      layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).qa) }}
+      command: ${{ inputs.command || 'apply' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+
+  prod:
+    name: prod
+    needs: [resolve, shared, dev, qa]
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: prod
+      layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).prod) }}
+      command: ${{ inputs.command || 'apply' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+
+  tools:
+    name: tools
+    needs: [resolve, shared]
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: tools
+      layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).tools) }}
+      command: ${{ inputs.command || 'apply' }}
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}

@@ -1,0 +1,89 @@
+# platform-infrastructure
+
+Infraestructura de Azure por ambiente con **Terragrunt**, y los pipelines que la despliegan. Los recursos se definen con los módulos de [`platform-terraform-modules`](https://github.com/cvch29/platform-terraform-modules).
+
+```
+root.hcl                                      state, provider y variables comunes
+stacks/<stack>/                               qué se crea (Terraform)
+stacks/<stack>/unit.hcl                       de qué otros stacks depende y qué recibe de ellos
+environments/<ambiente>/env.hcl               región, organización y etiquetas
+environments/<ambiente>/<stack>/terragrunt.hcl configuración; si existe, el stack se despliega en ese ambiente
+policy/                                       políticas OPA sobre cada plan
+scripts/                                      bootstrap, lockfiles y selección de stacks
+```
+
+La capa sale de las dependencias: cada una se aplica cuando terminó la anterior.
+
+| Capa | Stack | Crea | Ambientes |
+|---|---|---|---|
+| 1 | `foundation` | VNet, subnets, DNS privado, Log Analytics, App Insights, presupuesto | dev, qa, prod, tools |
+| 1 | `registry` | ACR | shared |
+| 2 | `key-vault` | Key Vault con private endpoint | dev, qa, prod |
+| 2 | `aks` | `aks-platform-<env>` en `rg-aks-<env>` | dev, qa, prod, tools |
+| 2 | `apim` | `apim-<org>-<env>` en `rg-apim` | dev, qa, prod |
+| 1 | `functions` | Plan de Functions en `rg-func-<env>` (cada Function App la crea `platform-selfservice`) | dev, qa, prod |
+| 2 | `data` | PostgreSQL y Service Bus; desactivados (ver `data/terragrunt.hcl`) | dev, qa, prod |
+| 3 (2 en shared) | `identities` | Identidades de los pipelines, con roles mínimos | shared, dev, qa, prod |
+| 3 | `workload-identities` | Una identidad por microservicio (`id-wl-<servicio>-<env>`) con federated credential al OIDC del AKS (`system:serviceaccount:<namespace>:<servicio>`) y *Key Vault Secrets User* sobre el Key Vault del ambiente, o solo sobre los secretos de `key_vault_secrets` | dev, qa, prod |
+
+## Desplegar
+
+1. **PR**: planifica los stacks afectados en cada ambiente, con una identidad de solo lectura. El plan queda en el resumen de la ejecución y, con Infracost, un comentario muestra el costo mensual. Las políticas bloquean, entre otras cosas, borrar o recrear AKS, bases de datos, Key Vault o la VNet.
+   Controles: formato, validate, TFLint y Trivy sobre el código; políticas OPA, Checkov e Infracost sobre cada plan. Las excepciones de Checkov y su motivo están en `.checkov.yaml`.
+2. **Merge a `main`**: aplica lo que cambió, y lo que depende de ello, en orden `shared → dev → qa → prod` (`tools` después de `shared`). Cada apply espera la aprobación de `infra-<ambiente>`.
+3. **Manual**: Actions → deploy, para un ambiente y un stack (o todos).
+
+Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se revisó, no se aplica y hay que relanzar. `drift` compara Azure con el código cada día laborable y avisa por Teams. No hay `destroy` en los pipelines.
+
+## Puesta en marcha
+
+1. Publicar `platform-terraform-modules` **v1.0.0**.
+2. Reemplazar los valores de ejemplo en `environments/`: `miorg`, correos, rangos de red y los IDs de grupo `00000000-…`.
+3. Crear la Storage Account del state (una, sin llaves) y, por ambiente, ejecutar como Owner de la suscripción:
+
+   ```bash
+   scripts/bootstrap.sh --env dev --subscription <id> --org cvch29 \
+     --state-account <cuenta> --state-subscription <id>          # muestra los comandos
+   scripts/bootstrap.sh …  --apply                               # los ejecuta
+   ```
+
+   Empezar por `shared`, porque los demás leen su state. Si el ACR está en otra suscripción, la identidad `id-infra-apply-<env>` necesita además poder asignar `AcrPull` sobre él.
+4. Configurar GitHub en este repositorio:
+
+   | Tipo | Nombre |
+   |---|---|
+   | environments | `infra-<ambiente>-plan` (sin aprobación) e `infra-<ambiente>` (con reviewers y limitado a la rama `main`) |
+   | secrets de cada environment | `AZURE_CLIENT_ID` y `AZURE_SUBSCRIPTION_ID` (los imprime el bootstrap), `AZURE_TENANT_ID` |
+   | variables | `TFSTATE_RESOURCE_GROUP`, `TFSTATE_STORAGE_ACCOUNT`, `PLATFORM_APP_CLIENT_ID`; opcionales `RUNNER_INFRA` (runner propio, ej. `arc-infra`) e `INFRA_MAX_MONTHLY_INCREASE` (USD: un PR que sume más falla) |
+   | secrets | `PLATFORM_APP_PRIVATE_KEY`; opcionales `INFRACOST_API_KEY` y `TEAMS_WEBHOOK_URL` |
+   | protección de `main` | check requerido `PR gate` y CODEOWNERS |
+
+   La GitHub App de plataforma necesita `contents: read` en `platform-terraform-modules`.
+5. Lanzar deploy manual con `stack: all`, en el orden `shared`, `dev`, `qa`, `prod`, `tools`. En el PR, lo que aún no existe se planifica con valores simulados (`stacks/mocks.hcl`); el apply nunca los usa.
+6. Después de AKS, instalar las herramientas con `platform-charts/scripts/bootstrap.sh <env> rg-aks-<env> aks-platform-<env>`. Tras `identities`, copiar los client ID a `AZURE_CLIENT_ID_{CI,DEV,QA}` y al environment `prod` de los servicios, y los IDs de las identidades a `SELFSERVICE_AZURE_IDENTITIES`. Tras `workload-identities`, copiar cada client ID (`client_ids`) a `platform.keyVault.clientId` en `platform-charts/envs/<ambiente>/<servicio>/values.yaml`, junto con `platform.keyVault.name` (output `name` de `key-vault`) y `tenantId`.
+
+Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del primer apply.
+
+## Agregar
+
+- **Un stack a un ambiente**: crear `environments/<ambiente>/<stack>/terragrunt.hcl`.
+- **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` en `environments/<ambiente>/workload-identities/terragrunt.hcl` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos).
+- **Un stack nuevo**: carpeta en `stacks/` con su `unit.hcl`, `scripts/sync-common.sh`, `scripts/lock.sh` y la opción en `deploy.yml`.
+
+## En tu equipo
+
+Terraform 1.17 y Terragrunt 1.2, con `az login` y lectura del state:
+
+```bash
+export ARM_SUBSCRIPTION_ID=<id> ARM_TENANT_ID=<id> TFSTATE_RESOURCE_GROUP=<rg> TFSTATE_STORAGE_ACCOUNT=<cuenta>
+terragrunt plan -lock=false --working-dir environments/dev/aks         # un stack
+terragrunt run --all --working-dir environments/dev -- plan -lock=false # todo el ambiente
+terragrunt dag graph --working-dir environments/dev                    # dependencias
+```
+
+## Decisiones que conviene conocer
+
+- **API de AKS pública** (solo Entra ID y RBAC): los runners son de GitHub. Con runners en la VNet, usar `private_cluster_enabled = true`.
+- **Key Vault solo por private endpoint**: los secretos se cargan desde la VNet.
+- **`rg-apim` es compartido**: lo crea dev y qa lo reutiliza, así que dev va primero.
+- **APIM clásico** (`Developer_1` en dev y qa) tarda de 30 a 60 minutos en crearse.

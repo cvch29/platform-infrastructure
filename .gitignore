@@ -1,0 +1,9 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfvars.json
+__pycache__/
+.DS_Store
+.terragrunt-cache/
+/environments/**/.terraform.lock.hcl
