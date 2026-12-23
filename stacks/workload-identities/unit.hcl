@@ -15,7 +15,7 @@ dependency "aks" {
 }
 
 dependency "key_vault" {
-  config_path                             = "../key-vault"
+  config_path                             = "../key-vault-backend"
   skip_outputs                            = local.mocks.skip
   mock_outputs                            = local.mocks.key_vault
   mock_outputs_allowed_terraform_commands = local.mocks.commands

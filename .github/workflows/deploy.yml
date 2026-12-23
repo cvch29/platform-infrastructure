@@ -17,7 +17,7 @@ on:
       stack:
         description: "Stack"
         type: choice
-        options: [all, foundation, registry, key-vault, aks, apim, functions, data, identities, workload-identities]
+        options: [all, foundation, registry, key-vault-backend, key-vault-mobile, aks, apim, functions, data, identities, workload-identities]
         default: all
         required: true
       command:

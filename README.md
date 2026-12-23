@@ -18,13 +18,14 @@ La capa sale de las dependencias: cada una se aplica cuando terminó la anterior
 |---|---|---|---|
 | 1 | `foundation` | VNet, subnets, DNS privado, Log Analytics, App Insights, presupuesto | dev, qa, prod, tools |
 | 1 | `registry` | ACR | shared |
-| 2 | `key-vault` | Key Vault con private endpoint | dev, qa, prod |
+| 2 | `key-vault-backend` | `kv-ncd-backend-<env>` (`prd` en prod) con private endpoint: secretos de microservicios y Functions; en dev y qa, *Key Vault Secrets User* para la identidad `ci` de shared | dev, qa, prod |
+| 2 | `key-vault-mobile` | `kv-ncd-mobile-<env>` (`prd` en prod) con private endpoint: secretos de Android, iOS y Firebase | dev, qa, prod |
 | 2 | `aks` | `aks-platform-<env>` en `rg-aks-<env>` | dev, qa, prod, tools |
 | 2 | `apim` | `apim-<org>-<env>` en `rg-apim` | dev, qa, prod |
 | 1 | `functions` | Plan de Functions en `rg-func-<env>` (cada Function App la crea `platform-selfservice`) | dev, qa, prod |
 | 2 | `data` | PostgreSQL y Service Bus; desactivados (ver `data/terragrunt.hcl`) | dev, qa, prod |
 | 3 (2 en shared) | `identities` | Identidades de los pipelines, con roles mínimos | shared, dev, qa, prod |
-| 3 | `workload-identities` | Una identidad por microservicio (`id-wl-<servicio>-<env>`) con federated credential al OIDC del AKS (`system:serviceaccount:<namespace>:<servicio>`) y *Key Vault Secrets User* sobre el Key Vault del ambiente, o solo sobre los secretos de `key_vault_secrets` | dev, qa, prod |
+| 3 | `workload-identities` | Una identidad por microservicio (`id-wl-<servicio>-<env>`) con federated credential al OIDC del AKS (`system:serviceaccount:<namespace>:<servicio>`) y *Key Vault Secrets User* sobre el Key Vault de backend del ambiente, o solo sobre los secretos de `key_vault_secrets` | dev, qa, prod |
 
 ## Desplegar
 
@@ -53,14 +54,14 @@ Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se r
    | Tipo | Nombre |
    |---|---|
    | environments | `infra-<ambiente>-plan` (sin aprobación) e `infra-<ambiente>` (con reviewers y limitado a la rama `main`) |
-   | secrets de cada environment | `AZURE_CLIENT_ID` y `AZURE_SUBSCRIPTION_ID` (los imprime el bootstrap), `AZURE_TENANT_ID` |
+   | secrets de cada environment | `AZURE_CLIENT_ID` y `AZURE_SUBSCRIPTION_ID` (los imprime el bootstrap), `AZURE_TENANT_ID`; con service principal, también `AZURE_CLIENT_SECRET` y la variable `AZURE_AUTH_TYPE` = `service-principal` (vacía = OIDC) |
    | variables | `TFSTATE_RESOURCE_GROUP`, `TFSTATE_STORAGE_ACCOUNT`, `PLATFORM_APP_CLIENT_ID`; opcionales `RUNNER_INFRA` (runner propio, ej. `arc-infra`) e `INFRA_MAX_MONTHLY_INCREASE` (USD: un PR que sume más falla) |
    | secrets | `PLATFORM_APP_PRIVATE_KEY`; opcionales `INFRACOST_API_KEY` y `TEAMS_WEBHOOK_URL` |
    | protección de `main` | check requerido `PR gate` y CODEOWNERS |
 
    La GitHub App de plataforma necesita `contents: read` en `platform-terraform-modules`.
 5. Lanzar deploy manual con `stack: all`, en el orden `shared`, `dev`, `qa`, `prod`, `tools`. En el PR, lo que aún no existe se planifica con valores simulados (`stacks/mocks.hcl`); el apply nunca los usa.
-6. Después de AKS, instalar Argo CD y las herramientas con platform-workflows → Actions → `platform-tools-bootstrap` (`environment`). Tras `identities`, copiar los client ID a `AZURE_CLIENT_ID_{CI,DEV,QA}` y al environment `prod` de los servicios, y los IDs de las identidades a `SELFSERVICE_AZURE_IDENTITIES`. Tras `workload-identities`, copiar cada client ID (`client_ids`) a `platform.keyVault.clientId` en `platform-gitops-aks/envs/<ambiente>/<servicio>/values.yaml`, junto con `platform.keyVault.name` (output `name` de `key-vault`) y `tenantId`.
+6. Después de AKS, instalar Argo CD y las herramientas con platform-workflows → Actions → `platform-tools-bootstrap` (`environment`). Tras `identities`, copiar los client ID a `AZURE_CLIENT_ID_{CI,DEV,QA}` y al environment `prod` de los servicios, y los IDs de las identidades a `SELFSERVICE_AZURE_IDENTITIES`. Tras `workload-identities`, copiar cada client ID (`client_ids`) a `platform.keyVault.clientId` en `platform-gitops-aks/envs/<ambiente>/<servicio>/values.yaml`, junto con `platform.keyVault.name` (output `name` de `key-vault-backend`) y `tenantId`.
 
 Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del primer apply.
 
@@ -68,6 +69,7 @@ Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del p
 
 - **Un stack a un ambiente**: crear `environments/<ambiente>/<stack>/terragrunt.hcl`.
 - **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` en `environments/<ambiente>/workload-identities/terragrunt.hcl` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos, con el nombre completo en Key Vault, prefijo incluido: `ms-orders-nodejs--db-password`).
+- **Quien lee secretos del pipeline**: agregar *Key Vault Secrets User* en `role_assignments` de `environments/<ambiente>/key-vault-backend` o `key-vault-mobile`. Los nombres coinciden con `keyvault.names` de `platform-workflows/secrets-kv`: si cambian, cambiar los dos.
 - **Un stack nuevo**: carpeta en `stacks/` con su `unit.hcl`, `scripts/sync-common.sh`, `scripts/lock.sh` y la opción en `deploy.yml`.
 
 ## En tu equipo

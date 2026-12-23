@@ -15,9 +15,10 @@ locals {
     log_analytics_workspace_id             = "${local.rg}/providers/Microsoft.OperationalInsights/workspaces/mock"
     application_insights_connection_string = "InstrumentationKey=${local.zero}"
   }
-  registry  = { id = "${local.rg}/providers/Microsoft.ContainerRegistry/registries/mock" }
-  aks       = { id = "${local.rg}/providers/Microsoft.ContainerService/managedClusters/mock", oidc_issuer_url = "https://oidc.mock/${local.zero}/" }
-  key_vault = { id = "${local.rg}/providers/Microsoft.KeyVault/vaults/mock" }
-  functions = { resource_group_id = local.rg }
-  apim      = { id = "${local.rg}/providers/Microsoft.ApiManagement/service/mock" }
+  registry   = { id = "${local.rg}/providers/Microsoft.ContainerRegistry/registries/mock" }
+  aks        = { id = "${local.rg}/providers/Microsoft.ContainerService/managedClusters/mock", oidc_issuer_url = "https://oidc.mock/${local.zero}/" }
+  key_vault  = { id = "${local.rg}/providers/Microsoft.KeyVault/vaults/mock" }
+  identities = { principal_ids = { ci = local.zero } }
+  functions  = { resource_group_id = local.rg }
+  apim       = { id = "${local.rg}/providers/Microsoft.ApiManagement/service/mock" }
 }
