@@ -45,6 +45,7 @@ jobs:
       environment: ${{ inputs.environment }}
       stack: ${{ matrix.stack }}
       command: ${{ inputs.command }}
+      mock-dependencies: ${{ inputs.command == 'plan' }}
       tfstate-resource-group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
       tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
       platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
@@ -67,6 +68,7 @@ jobs:
       environment: ${{ inputs.environment }}
       stack: ${{ matrix.stack }}
       command: ${{ inputs.command }}
+      mock-dependencies: ${{ inputs.command == 'plan' }}
       tfstate-resource-group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
       tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
       platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
@@ -89,6 +91,7 @@ jobs:
       environment: ${{ inputs.environment }}
       stack: ${{ matrix.stack }}
       command: ${{ inputs.command }}
+      mock-dependencies: ${{ inputs.command == 'plan' }}
       tfstate-resource-group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
       tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
       platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}

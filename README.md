@@ -62,7 +62,7 @@ Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se r
    | protección de `main` | check requerido `PR gate` y CODEOWNERS |
 
    La GitHub App de plataforma necesita `contents: read` en `platform-terraform-modules`.
-5. Lanzar deploy manual con `stack: all`, en el orden `shared`, `dev`, `qa`, `prod`, `tools`. En el PR, lo que aún no existe se planifica con valores simulados (`stacks/mocks.hcl`); el apply nunca los usa.
+5. Lanzar deploy manual con `stack: all` y `command: apply`, en el orden `shared`, `dev`, `qa`, `prod`, `tools`. En el PR y en deploy con `command: plan`, lo que aún no existe se planifica con valores simulados (`stacks/mocks.hcl`); el apply nunca los usa, por eso la primera vez cada capa debe aplicarse antes de que la siguiente pueda planificarse con datos reales.
 6. Después de AKS, instalar Argo CD y las herramientas con platform-workflows → Actions → `platform-tools-bootstrap` (`environment`). Tras `identities`, copiar los client ID a `AZURE_CLIENT_ID_{CI,DEV,QA}` y al environment `prod` de los servicios, y los IDs de las identidades a `SELFSERVICE_AZURE_IDENTITIES`. Tras `workload-identities`, copiar cada client ID (`client_ids`) a `platform.keyVault.clientId` en `platform-gitops-aks/envs/<ambiente>/<servicio>/values.yaml`, junto con `platform.keyVault.name` (output `name` de `key-vault-backend`) y `tenantId`.
 
 Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del primer apply.
