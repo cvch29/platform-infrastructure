@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ENVIRONMENT="" SUB="" ORG="" SA="" SA_SUB="" LOCATION=eastus2 REPO=platform-infrastructure APPLY=false
+ENVIRONMENT="" SUB="" ORG="" SA="" SA_SUB="" LOCATION=eastus2 REPO=platform-infrastructure REPO_SUBJECT="" APPLY=false
 while (( $# )); do
   case "$1" in
     --env) ENVIRONMENT=$2; shift 2 ;;
@@ -10,12 +10,16 @@ while (( $# )); do
     --state-subscription) SA_SUB=$2; shift 2 ;;
     --location) LOCATION=$2; shift 2 ;;
     --repo) REPO=$2; shift 2 ;;
+    --repo-subject) REPO_SUBJECT=$2; shift 2 ;;
     --apply) APPLY=true; shift ;;
     *) echo "Opción desconocida: $1" >&2; exit 2 ;;
   esac
 done
 [[ "$ENVIRONMENT" =~ ^(shared|dev|qa|prod|tools)$ ]] || { echo "--env shared|dev|qa|prod|tools" >&2; exit 2; }
 [[ -n "$SUB" && -n "$ORG" && -n "$SA" && -n "$SA_SUB" ]] || { echo "Faltan --subscription, --org, --state-account o --state-subscription" >&2; exit 2; }
+
+REPO_SUBJECT="${REPO_SUBJECT:-repo:$ORG/$REPO}"
+[[ "$REPO_SUBJECT" =~ ^repo:[A-Za-z0-9-]+(@[0-9]+)?/[A-Za-z0-9._-]+(@[0-9]+)?$ ]] || { echo "--repo-subject debe ser repo:<org>[@id]/<repo>[@id]" >&2; exit 2; }
 
 run() { if $APPLY; then "$@"; else printf '%q ' "$@"; echo; fi; }
 get() { local ph=$1; shift; if $APPLY; then "$@"; else echo "<$ph>"; fi; }
@@ -40,7 +44,7 @@ for kind in plan apply; do
   GH_ENV="infra-$ENVIRONMENT"; [[ "$kind" == apply ]] || GH_ENV+="-plan"
   run az identity create --subscription "$SUB" -g "$RG" -n "$ID" -l "$LOCATION" -o none
   run az identity federated-credential create --subscription "$SUB" -g "$RG" --identity-name "$ID" -n "gh-$REPO" \
-    --issuer https://token.actions.githubusercontent.com --subject "repo:$ORG/$REPO:environment:$GH_ENV" \
+    --issuer https://token.actions.githubusercontent.com --subject "$REPO_SUBJECT:environment:$GH_ENV" \
     --audiences api://AzureADTokenExchange -o none
   OID=$(get "principal-id de $ID" az identity show --subscription "$SUB" -g "$RG" -n "$ID" --query principalId -o tsv)
   CID=$(get "client-id de $ID" az identity show --subscription "$SUB" -g "$RG" -n "$ID" --query clientId -o tsv)

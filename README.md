@@ -48,6 +48,8 @@ Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se r
    scripts/bootstrap.sh …  --apply                               # los ejecuta
    ```
 
+   Si el token OIDC de GitHub trae los IDs del owner y del repo en el subject (`repo:cvch29@<id>/platform-infrastructure@<id>:…`, se ve en el log de Azure login), pasa ese prefijo con `--repo-subject 'repo:cvch29@<id>/platform-infrastructure@<id>'`.
+
    Empezar por `shared`, porque los demás leen su state. Si el ACR está en otra suscripción, la identidad `id-infra-apply-<env>` necesita además poder asignar `AcrPull` sobre él.
 4. Configurar GitHub en este repositorio:
 
