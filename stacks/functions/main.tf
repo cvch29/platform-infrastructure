@@ -5,7 +5,7 @@ resource "azurerm_resource_group" "this" {
 }
 
 module "plan" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/service-plan?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/service-plan?ref=main"
 
   name                = "asp-func-${var.environment}"
   resource_group_name = azurerm_resource_group.this.name

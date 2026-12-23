@@ -5,7 +5,7 @@ resource "azurerm_resource_group" "this" {
 }
 
 module "postgresql" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/postgresql?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/postgresql?ref=main"
   count  = var.postgresql == null ? 0 : 1
 
   name                       = "psql-${var.organization}-${var.environment}"
@@ -27,7 +27,7 @@ module "postgresql" {
 }
 
 module "service_bus" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/service-bus?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/service-bus?ref=main"
   count  = var.service_bus == null ? 0 : 1
 
   name                       = "sb-${var.organization}-${var.environment}"

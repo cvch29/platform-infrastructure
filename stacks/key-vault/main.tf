@@ -1,5 +1,5 @@
 module "key_vault" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/key-vault?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/key-vault?ref=main"
 
   name                       = coalesce(var.key_vault_name, "kv-${var.organization}-${var.environment}")
   resource_group_name        = var.resource_group_name

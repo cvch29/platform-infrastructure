@@ -6,7 +6,7 @@ resource "azurerm_resource_group" "this" {
 }
 
 module "apim" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/api-management?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/api-management?ref=main"
 
   name                                   = "apim-${var.organization}-${var.environment}"
   resource_group_name                    = var.create_resource_group ? azurerm_resource_group.this[0].name : var.apim_resource_group_name

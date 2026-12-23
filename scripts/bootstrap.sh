@@ -39,6 +39,17 @@ run az storage container create --subscription "$SA_SUB" --account-name "$SA" -n
 SA_ID=$(get storage-account-id az storage account show --subscription "$SA_SUB" -n "$SA" --query id -o tsv)
 container() { echo "$SA_ID/blobServices/default/containers/infra-$1"; }
 
+STACKS_DIR="$(cd "$(dirname "$0")/.." && pwd)/environments/$ENVIRONMENT"
+for dir in "$STACKS_DIR"/*/; do
+  stack=$(basename "$dir")
+  [[ -f "$dir/terragrunt.hcl" ]] || continue
+  exists=$(get "false" az storage blob exists --subscription "$SA_SUB" --account-name "$SA" -c "infra-$ENVIRONMENT" -n "$stack.tfstate" --auth-mode login --query exists -o tsv)
+  [[ "$exists" == true ]] && continue
+  empty=$(mktemp)
+  printf '{"version":4,"terraform_version":"1.9.0","serial":0,"lineage":"%s","outputs":{},"resources":[],"check_results":null}\n' "$(uuidgen | tr 'A-Z' 'a-z')" > "$empty"
+  run az storage blob upload --subscription "$SA_SUB" --account-name "$SA" -c "infra-$ENVIRONMENT" -n "$stack.tfstate" -f "$empty" --auth-mode login --only-show-errors -o none
+done
+
 for kind in plan apply; do
   ID="id-infra-$kind-$ENVIRONMENT"
   GH_ENV="infra-$ENVIRONMENT"; [[ "$kind" == apply ]] || GH_ENV+="-plan"

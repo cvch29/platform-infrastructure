@@ -14,7 +14,7 @@ resource "azurerm_resource_group" "this" {
 }
 
 module "identity" {
-  source   = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/managed-identity?ref=v1.0.0"
+  source   = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/managed-identity?ref=main"
   for_each = var.identities
 
   name                = "id-${each.key}-${var.environment}"

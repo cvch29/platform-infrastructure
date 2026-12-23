@@ -5,7 +5,7 @@ resource "azurerm_resource_group" "this" {
 }
 
 module "aks" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/aks?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/aks?ref=main"
 
   name                       = "aks-platform-${var.environment}"
   resource_group_name        = azurerm_resource_group.this.name

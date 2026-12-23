@@ -5,7 +5,7 @@ resource "azurerm_resource_group" "this" {
 }
 
 module "registry" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/container-registry?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/container-registry?ref=main"
 
   name                = var.registry_name
   resource_group_name = azurerm_resource_group.this.name

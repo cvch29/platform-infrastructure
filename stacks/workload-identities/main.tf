@@ -5,7 +5,7 @@ resource "azurerm_resource_group" "this" {
 }
 
 module "workload" {
-  source   = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/managed-identity?ref=v1.0.0"
+  source   = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/managed-identity?ref=main"
   for_each = var.workloads
 
   name                = "id-wl-${each.key}-${var.environment}"

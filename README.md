@@ -38,7 +38,7 @@ Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se r
 
 ## Puesta en marcha
 
-1. Publicar `platform-terraform-modules` **v1.0.0**.
+1. Tener `platform-terraform-modules` en `main` (los stacks lo usan con `?ref=main` hasta que haya tags).
 2. Reemplazar los valores de ejemplo en `environments/`: `miorg`, correos, rangos de red y los IDs de grupo `00000000-…`.
 3. Crear la Storage Account del state (una, sin llaves) y, por ambiente, ejecutar como Owner de la suscripción:
 

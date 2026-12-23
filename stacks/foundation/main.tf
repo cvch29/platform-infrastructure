@@ -5,7 +5,7 @@ resource "azurerm_resource_group" "this" {
 }
 
 module "network" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/network?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/network?ref=main"
 
   name                = "vnet-platform-${var.environment}"
   resource_group_name = azurerm_resource_group.this.name
@@ -17,7 +17,7 @@ module "network" {
 }
 
 module "private_dns" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/private-dns?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/private-dns?ref=main"
 
   resource_group_name = azurerm_resource_group.this.name
   virtual_network_id  = module.network.id
@@ -31,7 +31,7 @@ module "private_dns" {
 }
 
 module "monitoring" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/monitoring?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/monitoring?ref=main"
 
   name                      = "log-platform-${var.environment}"
   application_insights_name = "appi-platform-${var.environment}"
@@ -43,7 +43,7 @@ module "monitoring" {
 }
 
 module "budget" {
-  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/budget?ref=v1.0.0"
+  source = "git::https://github.com/cvch29/platform-terraform-modules.git//modules/budget?ref=main"
   count  = var.budget == null ? 0 : 1
 
   name              = "budget-platform-${var.environment}"
