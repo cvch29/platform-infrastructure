@@ -49,10 +49,7 @@ jobs:
       tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
       platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
       runner: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
-    secrets:
-      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
-      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   services:
     name: Servicios
@@ -74,10 +71,7 @@ jobs:
       tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
       platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
       runner: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
-    secrets:
-      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
-      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   identities:
     name: Identidades
@@ -99,7 +93,4 @@ jobs:
       tfstate-storage-account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
       platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
       runner: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
-    secrets:
-      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
-      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>

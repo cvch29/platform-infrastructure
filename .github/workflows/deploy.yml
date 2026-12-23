@@ -76,10 +76,7 @@ jobs:
       environment: shared
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).shared) }}
       command: ${{ inputs.command || 'apply' }}
-    secrets:
-      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
-      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   dev:
     name: dev
@@ -93,10 +90,7 @@ jobs:
       environment: dev
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).dev) }}
       command: ${{ inputs.command || 'apply' }}
-    secrets:
-      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
-      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   qa:
     name: qa
@@ -110,10 +104,7 @@ jobs:
       environment: qa
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).qa) }}
       command: ${{ inputs.command || 'apply' }}
-    secrets:
-      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
-      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   prod:
     name: prod
@@ -127,10 +118,7 @@ jobs:
       environment: prod
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).prod) }}
       command: ${{ inputs.command || 'apply' }}
-    secrets:
-      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
-      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   tools:
     name: tools
@@ -144,7 +132,4 @@ jobs:
       environment: tools
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).tools) }}
       command: ${{ inputs.command || 'apply' }}
-    secrets:
-      PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
-      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
-      TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
