@@ -14,6 +14,6 @@ inputs = {
   system_pool = { vm_size = "Standard_D2als_v6", min = 1, max = 1, os_disk_size_gb = 30 }
 
   node_pools = {
-    apps = { vm_size = "Standard_D2als_v6", min = 1, max = 1, os_disk_size_gb = 30 }
+    apps = { vm_size = "Standard_D2as_v6", min = 1, max = 1, os_disk_size_gb = 30 }
   }
 }

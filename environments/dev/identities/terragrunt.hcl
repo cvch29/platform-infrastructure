@@ -8,6 +8,6 @@ include "stack" {
 
 inputs = {
   identities = {
-    deploy = ["aks-user", "functions", "apim"]
+    deploy = ["aks-user", "aks-deploy", "functions", "apim"]
   }
 }

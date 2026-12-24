@@ -2,6 +2,7 @@ locals {
   grants = {
     registry-push = { role = "AcrPush", scope = lookup(var.scopes, "registry", null) }
     aks-user      = { role = "Azure Kubernetes Service Cluster User Role", scope = lookup(var.scopes, "aks", null) }
+    aks-deploy    = { role = "Azure Kubernetes Service RBAC Admin", scope = lookup(var.scopes, "aks", null) }
     functions     = { role = "Website Contributor", scope = lookup(var.scopes, "functions", null) }
     apim          = { role = "API Management Service Contributor", scope = lookup(var.scopes, "apim", null) }
   }

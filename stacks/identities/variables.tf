@@ -4,10 +4,10 @@ variable "scopes" {
 }
 
 variable "identities" {
-  description = "Identidades y sus permisos: registry-push | aks-user | functions | apim."
+  description = "Identidades y sus permisos: registry-push | aks-user | aks-deploy | functions | apim."
   type        = map(list(string))
   validation {
-    condition     = alltrue([for g in flatten(values(var.identities)) : contains(["registry-push", "aks-user", "functions", "apim"], g)])
-    error_message = "identities: registry-push | aks-user | functions | apim."
+    condition     = alltrue([for g in flatten(values(var.identities)) : contains(["registry-push", "aks-user", "aks-deploy", "functions", "apim"], g)])
+    error_message = "identities: registry-push | aks-user | aks-deploy | functions | apim."
   }
 }
