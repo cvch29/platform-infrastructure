@@ -25,6 +25,18 @@ on:
       TEAMS_WEBHOOK_URL:
         description: "Webhook de Teams."
         required: false
+      AZURE_CLIENT_ID:
+        description: "Client ID de la identidad de infraestructura (secret del environment infra-<ambiente>-plan)."
+        required: false
+      AZURE_CLIENT_SECRET:
+        description: "Client secret, solo con AZURE_AUTH_TYPE service-principal."
+        required: false
+      AZURE_TENANT_ID:
+        description: "Tenant ID (secret del environment infra-<ambiente>-plan)."
+        required: false
+      AZURE_SUBSCRIPTION_ID:
+        description: "Subscription ID (secret del environment infra-<ambiente>-plan)."
+        required: false
 
 permissions:
   contents: read
