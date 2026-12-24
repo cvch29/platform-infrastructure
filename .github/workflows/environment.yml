@@ -97,3 +97,51 @@ jobs:
       platform-client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
       runner: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
     secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
+
+  github-identities:
+    name: Identidades de GitHub
+    needs: [identities]
+    if: ${{ !cancelled() && !failure() && inputs.command == 'apply' && contains(fromJSON(inputs.layers)['3'], 'tribus') }}
+    runs-on: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    environment:
+      name: infra-${{ inputs.environment }}-plan
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Azure login
+        uses: cvch29/platform-actions/shared/azure-login@main
+        with:
+          auth-type: ${{ vars.AZURE_AUTH_TYPE || 'oidc' }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Identidades del ambiente
+        id: ids
+        env:
+          RG: rg-tribus-${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          IDS=$(az identity list --resource-group "$RG" --output json)
+          KVS=$(az keyvault list --resource-group "$RG" --output json)
+          OUT=$(jq -cn --argjson ids "$IDS" --argjson kvs "$KVS" '
+            ($kvs | map(select(.tags.tribu) | {key: .tags.tribu, value: .name}) | from_entries) as $kv
+            | [$ids[] | select(.tags.tribu and .tags.squad and .tags.dominio)
+               | {tribu: .tags.tribu, squad: .tags.squad, dominio: .tags.dominio, client_id: .clientId, key_vault: $kv[.tags.tribu]}]')
+          echo "identities=$OUT" >> "$GITHUB_OUTPUT"
+      - name: Token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+      - name: AZURE_GH_IDENTITIES
+        uses: cvch29/platform-actions/self-service/github-identity-publish@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          organization: ${{ github.repository_owner }}
+          environment: ${{ inputs.environment }}
+          identities: ${{ steps.ids.outputs.identities }}

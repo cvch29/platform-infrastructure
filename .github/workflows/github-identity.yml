@@ -1,0 +1,103 @@
+name: github-identity
+run-name: github-identity · ${{ inputs.accion }} · ${{ inputs.tribu }}/${{ inputs.squad }}/${{ inputs.dominio }} · ${{ inputs.ambientes }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tribu:
+        description: "Tribu (catalog/tribus.json)"
+        type: string
+        required: true
+      squad:
+        description: "Squad de la tribu (catalog/tribus.json)"
+        type: string
+        required: true
+      dominio:
+        description: "Dominio (catalog/dominios.json)"
+        type: string
+        required: true
+      ambientes:
+        description: "Ambientes"
+        type: choice
+        options: [dev, qa, prod, "dev,qa", "dev,qa,prod"]
+        default: dev
+        required: true
+      accion:
+        description: "alta = crear la identidad · baja = eliminarla"
+        type: choice
+        options: [alta, baja]
+        default: alta
+        required: true
+      subject:
+        description: "Subject OIDC de los repos (solo alta): no · dry-run = ver · aplicar = cambiar (solo con la identidad ya creada: corta el login actual del repo)"
+        type: choice
+        options: [no, dry-run, aplicar]
+        default: dry-run
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-identity
+  cancel-in-progress: false
+
+jobs:
+  request:
+    name: Registro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-organization-custom-properties: read
+      - name: PR del registro
+        uses: cvch29/platform-actions/self-service/github-identity-request@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          organization: ${{ github.repository_owner }}
+          infra-repository: ${{ github.repository }}
+          tribu: ${{ inputs.tribu }}
+          squad: ${{ inputs.squad }}
+          dominio: ${{ inputs.dominio }}
+          environments: ${{ inputs.ambientes }}
+          action: ${{ inputs.accion }}
+          requester: ${{ github.actor }}
+
+  subject:
+    name: Subject OIDC
+    needs: [request]
+    if: inputs.accion == 'alta' && inputs.subject != 'no'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-administration: write
+          permission-organization-custom-properties: read
+      - name: Plantilla del subject
+        uses: cvch29/platform-actions/self-service/github-oidc-subject@main
+        with:
+          token: ${{ steps.token.outputs.token }}
+          organization: ${{ github.repository_owner }}
+          tribu: ${{ inputs.tribu }}
+          squad: ${{ inputs.squad }}
+          dominio: ${{ inputs.dominio }}
+          dry-run: ${{ inputs.subject == 'dry-run' }}

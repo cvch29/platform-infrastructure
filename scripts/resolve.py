@@ -28,13 +28,24 @@ def load(path):
     return units
 
 
+def touches(f, path, u):
+    """El archivo f afecta a la unidad: lo lee, está en su carpeta, es el tfvars de su ambiente, el catálogo (stack tribus)
+    o una política (se prueban en dev)."""
+    env, stack = path.split("/")[1:]
+    return (
+        f in u["reading"]
+        or f.startswith(path + "/")
+        or f == f"environments/{env}/terraform.tfvars"
+        or (f.startswith("catalog/") and stack == "tribus")
+        or (f.startswith("policy/") and env == "dev")
+    )
+
+
 def changed(files, units):
     out = set()
     for path, u in units.items():
-        for f in files:
-            if f in u["reading"] or f.startswith(path + "/") or (f.startswith("policy/") and path.startswith("environments/dev/")):
-                out.add(path)
-                break
+        if any(touches(f, path, u) for f in files):
+            out.add(path)
     while True:
         more = {p for p, u in units.items() if p not in out and u["dependencies"] & out}
         if not more:

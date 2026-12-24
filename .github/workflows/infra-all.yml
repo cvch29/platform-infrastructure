@@ -7,6 +7,7 @@ on:
       - "stacks/**"
       - "root.hcl"
       - "policy/**"
+      - "catalog/**"
 
 permissions:
   contents: read

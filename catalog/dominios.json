@@ -1,0 +1,7 @@
+{
+  "mobile-android": { "grants": ["key-vault-secrets"] },
+  "mobile-ios": { "grants": ["key-vault-secrets"] },
+  "backend-ms": { "grants": ["key-vault-secrets", "registry-push", "aks-user"] },
+  "backend-api": { "grants": ["key-vault-secrets", "apim"] },
+  "backend-fun": { "grants": ["key-vault-secrets", "functions"] }
+}

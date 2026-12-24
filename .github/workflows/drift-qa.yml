@@ -9,7 +9,7 @@ on:
       stack:
         description: "Stack"
         type: choice
-        options: [all, foundation, key-vault-backend, key-vault-mobile, aks, apim, functions, data, identities, workload-identities]
+        options: [all, foundation, key-vault-backend, key-vault-mobile, aks, apim, functions, data, identities, workload-identities, tribus]
         default: all
         required: true
 

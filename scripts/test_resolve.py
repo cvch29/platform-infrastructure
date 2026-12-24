@@ -14,6 +14,7 @@ UNITS = {
     E + "dev/aks": unit([E + "dev/foundation", E + "shared/registry"], ["root.hcl", "environments/dev/env.hcl", "stacks/aks/main.tf"]),
     E + "dev/identities": unit([E + "dev/aks"], ["root.hcl", "environments/dev/env.hcl"]),
     E + "qa/aks": unit([E + "shared/registry"], ["root.hcl", "stacks/aks/main.tf"]),
+    E + "qa/tribus": unit([E + "qa/aks"], ["root.hcl", "stacks/tribus/main.tf"]),
 }
 
 
@@ -22,15 +23,18 @@ class Resolve(unittest.TestCase):
         self.assertEqual(resolve.changed(files, UNITS), {E + e for e in expected})
 
     def test_changed(self):
-        self.check(["stacks/aks/main.tf"], "dev/aks", "qa/aks", "dev/identities")
-        self.check(["environments/qa/aks/terragrunt.hcl"], "qa/aks")
+        self.check(["stacks/aks/main.tf"], "dev/aks", "qa/aks", "dev/identities", "qa/tribus")
+        self.check(["environments/qa/aks/terragrunt.hcl"], "qa/aks", "qa/tribus")
         self.check(["environments/dev/env.hcl"], "dev/foundation", "dev/aks", "dev/identities")
         self.check(["policy/main.rego"], "dev/foundation", "dev/aks", "dev/identities")
+        self.check(["environments/dev/terraform.tfvars"], "dev/foundation", "dev/aks", "dev/identities")
+        self.check(["catalog/tribus.json"], "qa/tribus")
+        self.check(["environments/qa/tribus/registro.json"], "qa/tribus")
         self.check(["README.md"])
         self.assertEqual(resolve.changed(["root.hcl"], UNITS), set(UNITS))
 
     def test_dependents(self):
-        self.check(["stacks/registry/main.tf"], "shared/registry", "dev/aks", "qa/aks", "dev/identities")
+        self.check(["stacks/registry/main.tf"], "shared/registry", "dev/aks", "qa/aks", "dev/identities", "qa/tribus")
 
     def test_select(self):
         self.assertEqual(resolve.select("dev", "aks", UNITS), {E + "dev/aks"})

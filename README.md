@@ -10,6 +10,7 @@ stacks/<stack>/                               qué se crea (Terraform)
 stacks/<stack>/unit.hcl                       de qué otros stacks depende y qué recibe de ellos
 environments/<ambiente>/env.hcl               región, organización y etiquetas
 environments/<ambiente>/terraform.tfvars      valores de todos los stacks del ambiente, un bloque por stack
+catalog/                                      tribus y sus squads, permisos por dominio y datos de la org de GitHub (stack tribus)
 environments/<ambiente>/<stack>/terragrunt.hcl qué stack es y lo que recibe de otros stacks; si existe, el stack se despliega en ese ambiente
 policy/                                       políticas OPA sobre cada plan
 scripts/                                      bootstrap, lockfiles y selección de stacks
@@ -31,6 +32,7 @@ La capa sale de las dependencias: cada una se aplica cuando terminó la anterior
 | 2 | `data` | PostgreSQL y Service Bus; desactivados (ver `data/terragrunt.hcl`) | dev, qa, prod |
 | 3 (2 en shared) | `identities` | Identidades de los pipelines, con roles mínimos | shared, dev, qa, prod |
 | 3 | `workload-identities` | Una identidad por microservicio (`id-wl-<servicio>-<env>`) con federated credential al OIDC del AKS (`system:serviceaccount:<namespace>:<servicio>`) y *Key Vault Secrets User* sobre el Key Vault de backend del ambiente, o solo sobre los secretos de `key_vault_secrets` | dev, qa, prod |
+| 3 | `tribus` | Un Key Vault por tribu (`kv-ncd-<tribu>-<env>`) y una identidad por tribu + squad + dominio (`id-gh-<tribu>-<squad>-<dominio>-<env>`) para GitHub Actions, en `rg-tribus-<env>` (ver [Identidades de GitHub por tribu](#identidades-de-github-por-tribu)) | dev, qa, prod |
 
 ## Desplegar
 
@@ -78,6 +80,39 @@ Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del p
 - **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` del bloque `workload-identities` en `environments/<ambiente>/terraform.tfvars` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos, con el nombre completo en Key Vault, prefijo incluido: `ms-orders-nodejs--db-password`).
 - **Quien lee secretos del pipeline**: agregar *Key Vault Secrets User* en `role_assignments` de `environments/<ambiente>/key-vault-backend` o `key-vault-mobile` (su bloque en `environments/<ambiente>/terraform.tfvars`, salvo key-vault-backend de dev y qa, donde está en `terragrunt.hcl`). Los nombres coinciden con `keyvault.names` de `platform-workflows/secrets-kv`: si cambian, cambiar los dos.
 - **Un stack nuevo**: carpeta en `stacks/` con su `unit.hcl`, `scripts/sync-common.sh`, `scripts/lock.sh` y la opción en el `infra-<ambiente>.yml` de cada ambiente donde se use.
+
+## Identidades de GitHub por tribu
+
+Los pipelines entran a Azure con una identidad por **tribu + squad + dominio + ambiente**, elegida por las custom properties del repo. Una sola federated credential cubre todos los repos con la misma combinación:
+
+```
+repository_owner_id:<org>:repo_property_tribu:<tribu>:repo_property_squad:<squad>:repo_property_dominio:<dominio>:environment:<ambiente>
+```
+
+| Pieza | Dónde |
+|---|---|
+| Tribus y sus squads, grupo que administra los secretos de cada tribu | `catalog/tribus.json` |
+| Permisos de cada dominio (`key-vault-secrets`, `registry-push`, `aks-user`, `aks-deploy`, `functions`, `apim`) | `catalog/dominios.json` |
+| Combinaciones con identidad en cada ambiente | `environments/<ambiente>/tribus/registro.json` (lo escribe el workflow) |
+| Prefijo de los Key Vault y grupo de DevSecOps | bloque `tribus` de `environments/<ambiente>/terraform.tfvars` |
+| Client ID y Key Vault de cada identidad | variable de organización `AZURE_GH_IDENTITIES` (la publica `infra-<ambiente>` después del apply) |
+
+Cada identidad recibe los permisos de su dominio; `key-vault-secrets` es *Key Vault Secrets User* sobre el Key Vault de su tribu. Dentro de una tribu, todos sus squads y dominios ven los mismos secretos: el aislamiento de secretos es por tribu.
+
+**Alta o baja** (on demand): workflow `github-identity` con tribu, squad, dominio, ambientes y acción.
+
+1. Valida la combinación contra el catálogo y la custom property `dominio` de la org, lista los repos que la tienen y abre un PR con el `registro.json` de cada ambiente.
+2. El PR planifica `tribus`; al hacer merge, `infra-<ambiente>` aplica (con aprobación) y publica los client IDs en `AZURE_GH_IDENTITIES`.
+3. Con `subject: aplicar`, configura en esos repos la plantilla del subject (las cinco claves en orden). Hacerlo **después** del apply: cambia el login a Azure del repo y las credenciales con el subject por defecto dejan de servirle. `dry-run` muestra qué repos cambiarían.
+
+En los pipelines, `shared/azure-login` recibe `AZURE_GH_IDENTITIES`, lee tribu, squad, dominio y environment del propio token OIDC y usa esa identidad; `platform-secrets-kv` lee del Key Vault de la tribu. Si el repo no tiene las propiedades o la combinación no está registrada, se usa `AZURE_CLIENT_ID` como hasta ahora. Los workflows de chaos y de pruebas de carga y regresión siguen con su identidad propia (permisos sobre los namespaces `litmus` y `k6`): un repo que los use necesita esas credenciales con el subject nuevo antes de cambiar su plantilla.
+
+**Reglas**
+
+- La tribu va en minúscula, sin guiones y con 13 caracteres como máximo: `kv-ncd-<tribu>-prd` no puede pasar de 24.
+- La baja de la última identidad de una tribu en un ambiente se rechaza: el Key Vault tiene `prevent_destroy` y la protección de purga reserva su nombre 90 días.
+- Agregar una tribu o un squad es un PR a `catalog/tribus.json`; agregar un dominio, a `catalog/dominios.json` y a los valores permitidos de la custom property (`workflows-self-service-github-org-custom-properties` en `platform-workflows`).
+- Solo los actores de la organización editan las custom properties: quien cambie `tribu`, `squad` o `dominio` de un repo cambia sus accesos en Azure.
 
 ## En tu equipo
 

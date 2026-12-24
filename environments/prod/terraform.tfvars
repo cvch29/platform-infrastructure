@@ -59,6 +59,11 @@ key-vault-mobile = {
   }
 }
 
+tribus = {
+  key_vault_prefix          = "kv-ncd"
+  devsecops_group_object_id = "00000000-0000-0000-0000-000000000000"
+}
+
 workload-identities = {
   workloads = {
     ms-inventory-golang = { namespace = "inventory" }
