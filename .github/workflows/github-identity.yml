@@ -83,6 +83,25 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Token de lectura
+        id: lookup-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-organization-custom-properties: read
+      - name: Repos de la combinación
+        id: repos
+        uses: cvch29/platform-actions/self-service/github-oidc-subject@main
+        with:
+          token: ${{ steps.lookup-token.outputs.token }}
+          organization: ${{ github.repository_owner }}
+          tribu: ${{ inputs.tribu }}
+          squad: ${{ inputs.squad }}
+          dominio: ${{ inputs.dominio }}
+          list-only: true
       - name: Token
         id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -90,6 +109,7 @@ jobs:
           client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
           private-key: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
+          repositories: ${{ steps.repos.outputs.repositories }}
           permission-actions: write
           permission-organization-custom-properties: read
       - name: Plantilla del subject

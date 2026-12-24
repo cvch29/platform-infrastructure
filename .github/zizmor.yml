@@ -1,0 +1,9 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "cvch29/*": ref-pin
+        "*": hash-pin
+  github-app:
+    ignore:
+      - environment.yml:148

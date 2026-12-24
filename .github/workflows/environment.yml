@@ -150,6 +150,7 @@ jobs:
           client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
           private-key: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
       - name: AZURE_GH_IDENTITIES
         uses: cvch29/platform-actions/self-service/github-identity-publish@main
         with:
