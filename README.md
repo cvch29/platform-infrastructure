@@ -92,7 +92,7 @@ terragrunt dag graph --working-dir environments/dev                    # depende
 - **`rg-apim` es compartido**: lo crea dev y qa lo reutiliza, así que dev va primero.
 - **APIM clásico** (`Developer_1` en qa) tarda de 30 a 60 minutos en crearse.
 - **dev y shared van dimensionados para la cuenta de prueba de Azure** (200 USD, 4 vCPU por región):
-  - AKS con un nodo `Standard_B2s` por pool, sin zonas y con disco de SO de 30 GB;
+  - AKS con un nodo `Standard_D2als_v6` por pool (2 vCPU, 4 GB; la serie B no está permitida en la cuenta de prueba), sin zonas y con disco de SO de 30 GB;
   - APIM `Consumption_0` sin VNet;
   - Functions sin plan de App Service: el bloque `module "plan"` de `stacks/functions` está comentado porque la cuenta de prueba no tiene cuota para `Y1` ni `B1`; el stack solo crea `rg-func-<ambiente>`;
   - Log Analytics con tope de 0,2 GB al día;

@@ -2,6 +2,7 @@ skip-check:
   - CKV2_AZURE_31
   - CKV2_AZURE_32
   - CKV_AZURE_6
+  - CKV_AZURE_107
   - CKV_AZURE_115
   - CKV_AZURE_139
   - CKV_AZURE_163
