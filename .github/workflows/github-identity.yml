@@ -23,15 +23,15 @@ on:
         default: dev
         required: true
       accion:
-        description: "alta = crear la identidad · baja = eliminarla"
+        description: "alta = PR que crea la identidad · baja = PR que la elimina · subject = cambiar la plantilla OIDC de los repos (sin PR)"
         type: choice
-        options: [alta, baja]
+        options: [alta, baja, subject]
         default: alta
         required: true
       subject:
-        description: "Subject OIDC de los repos (solo alta): no · dry-run = ver · aplicar = cambiar (solo con la identidad ya creada: corta el login actual del repo)"
+        description: "Solo con accion subject: dry-run = ver · aplicar = cambiar (con la identidad ya creada y publicada: corta el login actual del repo). En alta siempre es dry-run"
         type: choice
-        options: [no, dry-run, aplicar]
+        options: [dry-run, aplicar]
         default: dry-run
         required: true
 
@@ -45,6 +45,7 @@ concurrency:
 jobs:
   request:
     name: Registro
+    if: inputs.accion != 'subject'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -76,8 +77,7 @@ jobs:
 
   subject:
     name: Subject OIDC
-    needs: [request]
-    if: inputs.accion == 'alta' && inputs.subject != 'no'
+    if: inputs.accion == 'alta' || inputs.accion == 'subject'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -100,4 +100,4 @@ jobs:
           tribu: ${{ inputs.tribu }}
           squad: ${{ inputs.squad }}
           dominio: ${{ inputs.dominio }}
-          dry-run: ${{ inputs.subject == 'dry-run' }}
+          dry-run: ${{ inputs.accion != 'subject' || inputs.subject == 'dry-run' }}

@@ -99,11 +99,11 @@ repository_owner_id:<org>:repo_property_tribu:<tribu>:repo_property_squad:<squad
 
 Cada identidad recibe los permisos de su dominio; `key-vault-secrets` es *Key Vault Secrets User* sobre el Key Vault de su tribu. Dentro de una tribu, todos sus squads y dominios ven los mismos secretos: el aislamiento de secretos es por tribu.
 
-**Alta o baja** (on demand): workflow `github-identity` con tribu, squad, dominio, ambientes y acción.
+**Alta o baja** (on demand): workflow `github-identity` con tribu, squad, dominio, ambientes y acción (`alta`, `baja` o `subject`).
 
 1. Valida la combinación contra el catálogo y la custom property `dominio` de la org, lista los repos que la tienen y abre un PR con el `registro.json` de cada ambiente.
 2. El PR planifica `tribus`; al hacer merge, `infra-<ambiente>` aplica (con aprobación) y publica los client IDs en `AZURE_GH_IDENTITIES`.
-3. Con `subject: aplicar`, configura en esos repos la plantilla del subject (las cinco claves en orden). Hacerlo **después** del apply: cambia el login a Azure del repo y las credenciales con el subject por defecto dejan de servirle. `dry-run` muestra qué repos cambiarían.
+3. El `alta` muestra en `dry-run` qué repos cambiarían de subject. Para cambiarlos, otra ejecución con `accion: subject` y `subject: aplicar` configura en esos repos la plantilla del subject (las cinco claves en orden), sin abrir PR ni tocar el registro. Hacerlo **después** del apply: cambia el login a Azure del repo y las credenciales con el subject por defecto dejan de servirle.
 
 En los pipelines, `shared/azure-login` recibe `AZURE_GH_IDENTITIES`, lee tribu, squad, dominio y environment del propio token OIDC y usa esa identidad; `platform-secrets-kv` lee del Key Vault de la tribu. Si el repo no tiene las propiedades o la combinación no está registrada, se usa `AZURE_CLIENT_ID` como hasta ahora. Los workflows de chaos y de pruebas de carga y regresión siguen con su identidad propia (permisos sobre los namespaces `litmus` y `k6`): un repo que los use necesita esas credenciales con el subject nuevo antes de cambiar su plantilla.
 
