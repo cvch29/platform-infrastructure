@@ -61,6 +61,7 @@ for kind in plan apply; do
   CID=$(get "client-id de $ID" az identity show --subscription "$SUB" -g "$RG" -n "$ID" --query clientId -o tsv)
   if [[ "$kind" == plan ]]; then
     assign "$OID" Reader "$SCOPE"
+    assign "$OID" "Azure Kubernetes Service Cluster User Role" "$SCOPE"
     assign "$OID" "Storage Blob Data Reader" "$(container "$ENVIRONMENT")"
   else
     assign "$OID" Contributor "$SCOPE"
