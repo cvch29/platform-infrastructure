@@ -34,7 +34,7 @@ La capa sale de las dependencias: cada una se aplica cuando terminó la anterior
 2. **Merge a `main`**: un cambio en `environments/<ambiente>/**` dispara solo `infra-<ambiente>` (los stacks afectados de ese ambiente). Un cambio en `stacks/**`, `root.hcl` o `policy/**` afecta a varios ambientes y lo aplica `infra-all` en orden `shared → dev → qa → prod` (`tools` después de `shared`). Cada apply espera la aprobación de `infra-<ambiente>`.
 3. **Manual**: Actions → `infra-shared`, `infra-dev`, `infra-qa`, `infra-prod` o `infra-tools`, con un stack (o `all`) y `plan` o `apply`. Todos usan `infra-pipeline.yml`, y dos ejecuciones del mismo ambiente no corren a la vez.
 
-Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se revisó, no se aplica y hay que relanzar. `drift` compara Azure con el código cada día laborable y avisa por Teams. No hay `destroy` en los pipelines.
+Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se revisó, no se aplica y hay que relanzar. `drift-<ambiente>` (`drift-shared`, `drift-tools`, `drift-dev`, `drift-qa`, `drift-prod`) compara Azure con el código de ese ambiente cada día laborable, escalonados cada 10 minutos desde las 10:00 UTC, y avisa por Teams; también se lanzan a mano eligiendo el stack. No hay `destroy` en los pipelines.
 
 ## Puesta en marcha
 

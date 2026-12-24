@@ -1,0 +1,33 @@
+name: drift-qa
+run-name: drift-qa · ${{ inputs.stack || 'all' }}
+
+on:
+  schedule:
+    - cron: "30 10 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: "Stack"
+        type: choice
+        options: [all, foundation, key-vault-backend, key-vault-mobile, aks, apim, functions, data, identities, workload-identities]
+        default: all
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drift-qa
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    name: qa
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/drift-pipeline.yml
+    with:
+      environment: qa
+      stack: ${{ inputs.stack || 'all' }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>

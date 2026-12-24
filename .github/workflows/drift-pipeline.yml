@@ -1,16 +1,27 @@
-name: drift
+name: drift-pipeline
 
 on:
-  schedule:
-    - cron: "0 10 * * 1-5"
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      environment:
+        description: "shared | dev | qa | prod | tools."
+        type: string
+        required: true
+      stack:
+        description: "Stack del ambiente o all."
+        type: string
+        required: false
+        default: all
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY:
+        description: "Llave privada de la GitHub App de plataforma."
+        required: true
+      TEAMS_WEBHOOK_URL:
+        description: "Webhook de Teams."
+        required: false
 
 permissions:
   contents: read
-
-concurrency:
-  group: drift
-  cancel-in-progress: false
 
 jobs:
   resolve:
@@ -20,6 +31,14 @@ jobs:
     outputs:
       matrix: ${{ steps.r.outputs.matrix }}
     steps:
+      - name: Validate inputs
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          STACK: ${{ inputs.stack }}
+        run: |
+          set -euo pipefail
+          [[ "$ENVIRONMENT" =~ ^(shared|dev|qa|prod|tools)$ ]] || { echo "::error::environment debe ser shared|dev|qa|prod|tools"; exit 1; }
+          [[ "$STACK" =~ ^[a-z][a-z0-9-]{1,40}$ ]] || { echo "::error::stack inválido"; exit 1; }
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,10 +47,17 @@ jobs:
         uses: cvch29/platform-actions/platform-engineering/terragrunt-setup@main
       - name: Stacks
         id: r
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          STACK: ${{ inputs.stack }}
         run: |
           set -euo pipefail
           terragrunt find --json --dependencies --reading --log-disable > "$RUNNER_TEMP/units.json"
-          python3 scripts/resolve.py "$RUNNER_TEMP/units.json" all
+          env -u GITHUB_OUTPUT python3 scripts/resolve.py "$RUNNER_TEMP/units.json" select "$ENVIRONMENT" "$STACK" > "$RUNNER_TEMP/out.txt"
+          MATRIX=$(sed -n 's/^matrix=//p' "$RUNNER_TEMP/out.txt")
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+          echo "### Drift de $ENVIRONMENT" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.[] | "- \(.stack)"' <<< "$MATRIX" >> "$GITHUB_STEP_SUMMARY"
 
   plan:
     name: Plan
