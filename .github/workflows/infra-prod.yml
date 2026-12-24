@@ -1,0 +1,42 @@
+name: infra-prod
+run-name: infra-prod · ${{ inputs.command || 'apply' }} · ${{ inputs.stack || github.sha }}
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "environments/prod/**"
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: "Stack"
+        type: choice
+        options: [all, foundation, key-vault-backend, key-vault-mobile, aks, apim, functions, data, identities, workload-identities]
+        default: all
+        required: true
+      command:
+        description: "plan = solo ver · apply = desplegar"
+        type: choice
+        options: [plan, apply]
+        default: plan
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-prod
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    name: prod
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infra-pipeline.yml
+    with:
+      environment: prod
+      stack: ${{ inputs.stack || 'all' }}
+      command: ${{ inputs.command || 'apply' }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>

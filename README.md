@@ -31,8 +31,8 @@ La capa sale de las dependencias: cada una se aplica cuando terminó la anterior
 
 1. **PR**: planifica los stacks afectados en cada ambiente, con una identidad de solo lectura. El plan queda en el resumen de la ejecución y, con Infracost, un comentario muestra el costo mensual. Las políticas bloquean, entre otras cosas, borrar o recrear AKS, bases de datos, Key Vault o la VNet.
    Controles: formato, validate, TFLint y Trivy sobre el código; políticas OPA, Checkov e Infracost sobre cada plan. Las excepciones de Checkov y su motivo están en `.checkov.yaml`.
-2. **Merge a `main`**: aplica lo que cambió, y lo que depende de ello, en orden `shared → dev → qa → prod` (`tools` después de `shared`). Cada apply espera la aprobación de `infra-<ambiente>`.
-3. **Manual**: Actions → deploy, para un ambiente y un stack (o todos).
+2. **Merge a `main`**: un cambio en `environments/<ambiente>/**` dispara solo `infra-<ambiente>` (los stacks afectados de ese ambiente). Un cambio en `stacks/**`, `root.hcl` o `policy/**` afecta a varios ambientes y lo aplica `infra-all` en orden `shared → dev → qa → prod` (`tools` después de `shared`). Cada apply espera la aprobación de `infra-<ambiente>`.
+3. **Manual**: Actions → `infra-shared`, `infra-dev`, `infra-qa`, `infra-prod` o `infra-tools`, con un stack (o `all`) y `plan` o `apply`. Todos usan `infra-pipeline.yml`, y dos ejecuciones del mismo ambiente no corren a la vez.
 
 Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se revisó, no se aplica y hay que relanzar. `drift` compara Azure con el código cada día laborable y avisa por Teams. No hay `destroy` en los pipelines.
 
@@ -62,7 +62,7 @@ Antes de aplicar se vuelve a planificar: si el resultado no es el mismo que se r
    | protección de `main` | check requerido `PR gate` y CODEOWNERS |
 
    La GitHub App de plataforma necesita `contents: read` en `platform-terraform-modules`.
-5. Lanzar deploy manual con `stack: all` y `command: apply`, en el orden `shared`, `dev`, `qa`, `prod`, `tools`. En el PR y en deploy con `command: plan`, lo que aún no existe se planifica con valores simulados (`stacks/mocks.hcl`); el apply nunca los usa, por eso la primera vez cada capa debe aplicarse antes de que la siguiente pueda planificarse con datos reales.
+5. Lanzar `infra-shared`, `infra-dev`, `infra-qa`, `infra-prod` e `infra-tools` (en ese orden) con `stack: all` y `command: apply`. En el PR y con `command: plan`, lo que aún no existe se planifica con valores simulados (`stacks/mocks.hcl`); el apply nunca los usa, por eso la primera vez cada capa debe aplicarse antes de que la siguiente pueda planificarse con datos reales.
 6. Después de AKS, instalar Argo CD y las herramientas con platform-workflows → Actions → `platform-tools-bootstrap` (`environment`). Tras `identities`, copiar los client ID a `AZURE_CLIENT_ID_{CI,DEV,QA}` y al environment `prod` de los servicios, y los IDs de las identidades a `SELFSERVICE_AZURE_IDENTITIES`. Tras `workload-identities`, copiar cada client ID (`client_ids`) a `platform.keyVault.clientId` en `platform-gitops-aks/envs/<ambiente>/<servicio>/values.yaml`, junto con `platform.keyVault.name` (output `name` de `key-vault-backend`) y `tenantId`.
 
 Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del primer apply.
@@ -72,7 +72,7 @@ Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del p
 - **Un stack a un ambiente**: crear `environments/<ambiente>/<stack>/terragrunt.hcl`.
 - **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` en `environments/<ambiente>/workload-identities/terragrunt.hcl` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos, con el nombre completo en Key Vault, prefijo incluido: `ms-orders-nodejs--db-password`).
 - **Quien lee secretos del pipeline**: agregar *Key Vault Secrets User* en `role_assignments` de `environments/<ambiente>/key-vault-backend` o `key-vault-mobile`. Los nombres coinciden con `keyvault.names` de `platform-workflows/secrets-kv`: si cambian, cambiar los dos.
-- **Un stack nuevo**: carpeta en `stacks/` con su `unit.hcl`, `scripts/sync-common.sh`, `scripts/lock.sh` y la opción en `deploy.yml`.
+- **Un stack nuevo**: carpeta en `stacks/` con su `unit.hcl`, `scripts/sync-common.sh`, `scripts/lock.sh` y la opción en el `infra-<ambiente>.yml` de cada ambiente donde se use.
 
 ## En tu equipo
 

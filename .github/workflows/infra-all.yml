@@ -1,31 +1,12 @@
-name: deploy
+name: infra-all
 
 on:
   push:
     branches: [main]
     paths:
       - "stacks/**"
-      - "environments/**"
       - "root.hcl"
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: "Ambiente"
-        type: choice
-        options: [shared, dev, qa, prod, tools]
-        required: true
-      stack:
-        description: "Stack"
-        type: choice
-        options: [all, foundation, registry, key-vault-backend, key-vault-mobile, aks, apim, functions, data, identities, workload-identities]
-        default: all
-        required: true
-      command:
-        description: "plan = solo ver · apply = desplegar"
-        type: choice
-        options: [plan, apply]
-        default: plan
-        required: true
+      - "policy/**"
 
 permissions:
   contents: read
@@ -48,16 +29,11 @@ jobs:
       - name: Stacks
         id: r
         env:
-          EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
-          ENVIRONMENT: ${{ inputs.environment }}
-          STACK: ${{ inputs.stack }}
         run: |
           set -euo pipefail
           terragrunt find --json --dependencies --reading --log-disable > "$RUNNER_TEMP/units.json"
-          if [[ "$EVENT" == workflow_dispatch ]]; then
-            python3 scripts/resolve.py "$RUNNER_TEMP/units.json" select "$ENVIRONMENT" "$STACK"
-          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             git diff --name-only "$BEFORE" HEAD > "$RUNNER_TEMP/files.txt"
             python3 scripts/resolve.py "$RUNNER_TEMP/units.json" changed < "$RUNNER_TEMP/files.txt"
           else
@@ -75,7 +51,7 @@ jobs:
     with:
       environment: shared
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).shared) }}
-      command: ${{ inputs.command || 'apply' }}
+      command: apply
     secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   dev:
@@ -89,7 +65,7 @@ jobs:
     with:
       environment: dev
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).dev) }}
-      command: ${{ inputs.command || 'apply' }}
+      command: apply
     secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   qa:
@@ -103,7 +79,7 @@ jobs:
     with:
       environment: qa
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).qa) }}
-      command: ${{ inputs.command || 'apply' }}
+      command: apply
     secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   prod:
@@ -117,7 +93,7 @@ jobs:
     with:
       environment: prod
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).prod) }}
-      command: ${{ inputs.command || 'apply' }}
+      command: apply
     secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
 
   tools:
@@ -131,5 +107,5 @@ jobs:
     with:
       environment: tools
       layers: ${{ toJSON(fromJSON(needs.resolve.outputs.layers).tools) }}
-      command: ${{ inputs.command || 'apply' }}
+      command: apply
     secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>

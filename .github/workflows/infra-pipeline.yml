@@ -1,0 +1,95 @@
+name: infra-pipeline
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "shared | dev | qa | prod | tools."
+        type: string
+        required: true
+      stack:
+        description: "Stack del ambiente o all (manual). En push se usan los stacks afectados."
+        type: string
+        required: false
+        default: all
+      command:
+        description: "plan | apply."
+        type: string
+        required: false
+        default: apply
+    secrets:
+      PLATFORM_APP_PRIVATE_KEY:
+        description: "Llave privada de la GitHub App de plataforma."
+        required: true
+      INFRACOST_API_KEY:
+        description: "API key de Infracost."
+        required: false
+      TEAMS_WEBHOOK_URL:
+        description: "Webhook de Teams."
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      layers: ${{ steps.r.outputs.layers }}
+      any: ${{ steps.r.outputs.any }}
+    steps:
+      - name: Validate inputs
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          STACK: ${{ inputs.stack }}
+          CMD: ${{ inputs.command }}
+        run: |
+          set -euo pipefail
+          [[ "$ENVIRONMENT" =~ ^(shared|dev|qa|prod|tools)$ ]] || { echo "::error::environment debe ser shared|dev|qa|prod|tools"; exit 1; }
+          [[ "$STACK" =~ ^[a-z][a-z0-9-]{1,40}$ ]] || { echo "::error::stack inválido"; exit 1; }
+          [[ "$CMD" =~ ^(plan|apply)$ ]] || { echo "::error::command debe ser plan|apply"; exit 1; }
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Terragrunt
+        uses: cvch29/platform-actions/platform-engineering/terragrunt-setup@main
+      - name: Stacks
+        id: r
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          STACK: ${{ inputs.stack }}
+        run: |
+          set -euo pipefail
+          terragrunt find --json --dependencies --reading --log-disable > "$RUNNER_TEMP/units.json"
+          if [[ "$EVENT" == push ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            git diff --name-only "$BEFORE" HEAD > "$RUNNER_TEMP/files.txt"
+            env -u GITHUB_OUTPUT python3 scripts/resolve.py "$RUNNER_TEMP/units.json" changed < "$RUNNER_TEMP/files.txt" > "$RUNNER_TEMP/out.txt"
+          else
+            env -u GITHUB_OUTPUT python3 scripts/resolve.py "$RUNNER_TEMP/units.json" select "$ENVIRONMENT" "$STACK" > "$RUNNER_TEMP/out.txt"
+          fi
+          LAYERS=$(sed -n 's/^layers=//p' "$RUNNER_TEMP/out.txt" | jq -c --arg e "$ENVIRONMENT" '.[$e]')
+          ANY=$(jq -r '[.[]] | add | length > 0' <<< "$LAYERS")
+          { echo "layers=$LAYERS"; echo "any=$ANY"; } >> "$GITHUB_OUTPUT"
+          echo "### Stacks de $ENVIRONMENT" >> "$GITHUB_STEP_SUMMARY"
+          jq -r 'to_entries[] | select(.value | length > 0) | "- capa \(.key): \(.value | join(", "))"' <<< "$LAYERS" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$ANY" == true ]] || echo "Sin stacks afectados en $ENVIRONMENT" >> "$GITHUB_STEP_SUMMARY"
+
+  run:
+    name: ${{ inputs.environment }}
+    needs: [resolve]
+    if: needs.resolve.outputs.any == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: ${{ inputs.environment }}
+      layers: ${{ needs.resolve.outputs.layers }}
+      command: ${{ inputs.command }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] los secretos de Azure viven en los environments infra-<ambiente>
