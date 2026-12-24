@@ -1,0 +1,5 @@
+key_vault_name = "kv-ncd-mobile-qa"
+
+role_assignments = {
+  devsecops = { role = "Key Vault Secrets Officer", principal_id = "00000000-0000-0000-0000-000000000000", principal_type = "Group" }
+}

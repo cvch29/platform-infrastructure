@@ -19,8 +19,6 @@ dependency "shared_identities" {
 }
 
 inputs = {
-  key_vault_name = "kv-ncd-backend-qa"
-
   role_assignments = {
     devsecops = { role = "Key Vault Secrets Officer", principal_id = "00000000-0000-0000-0000-000000000000", principal_type = "Group" }
     ci        = { role = "Key Vault Secrets User", principal_id = dependency.shared_identities.outputs.principal_ids["ci"] }

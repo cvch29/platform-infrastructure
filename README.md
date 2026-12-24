@@ -9,10 +9,13 @@ root.hcl                                      state, provider y variables comune
 stacks/<stack>/                               qué se crea (Terraform)
 stacks/<stack>/unit.hcl                       de qué otros stacks depende y qué recibe de ellos
 environments/<ambiente>/env.hcl               región, organización y etiquetas
-environments/<ambiente>/<stack>/terragrunt.hcl configuración; si existe, el stack se despliega en ese ambiente
+environments/<ambiente>/<stack>/terragrunt.hcl qué stack es y lo que recibe de otros stacks; si existe, el stack se despliega en ese ambiente
+environments/<ambiente>/<stack>/terraform.tfvars valores del stack en ese ambiente (tamaños, SKU, redes, nombres)
 policy/                                       políticas OPA sobre cada plan
 scripts/                                      bootstrap, lockfiles y selección de stacks
 ```
+
+Los valores fijos de cada ambiente van en `terraform.tfvars`, que `root.hcl` pasa a Terraform con `-var-file`. En `inputs` de `terragrunt.hcl` queda solo lo que sale de otro stack (`dependency.*`). Una variable va en uno de los dos, nunca partida: si está en ambos, gana el tfvars. Por eso `role_assignments` de `key-vault-backend` en dev y qa sigue en `terragrunt.hcl` (la asignación `ci` usa la identidad de `shared/identities`) y `scopes` de `shared/identities` también.
 
 La capa sale de las dependencias: cada una se aplica cuando terminó la anterior.
 
@@ -71,9 +74,9 @@ Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del p
 
 ## Agregar
 
-- **Un stack a un ambiente**: crear `environments/<ambiente>/<stack>/terragrunt.hcl`.
-- **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` en `environments/<ambiente>/workload-identities/terragrunt.hcl` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos, con el nombre completo en Key Vault, prefijo incluido: `ms-orders-nodejs--db-password`).
-- **Quien lee secretos del pipeline**: agregar *Key Vault Secrets User* en `role_assignments` de `environments/<ambiente>/key-vault-backend` o `key-vault-mobile`. Los nombres coinciden con `keyvault.names` de `platform-workflows/secrets-kv`: si cambian, cambiar los dos.
+- **Un stack a un ambiente**: crear `environments/<ambiente>/<stack>/terragrunt.hcl` (los `include` y las dependencias) y su `terraform.tfvars` con los valores.
+- **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` en `environments/<ambiente>/workload-identities/terraform.tfvars` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos, con el nombre completo en Key Vault, prefijo incluido: `ms-orders-nodejs--db-password`).
+- **Quien lee secretos del pipeline**: agregar *Key Vault Secrets User* en `role_assignments` de `environments/<ambiente>/key-vault-backend` o `key-vault-mobile` (`terraform.tfvars`, salvo key-vault-backend de dev y qa, donde está en `terragrunt.hcl`). Los nombres coinciden con `keyvault.names` de `platform-workflows/secrets-kv`: si cambian, cambiar los dos.
 - **Un stack nuevo**: carpeta en `stacks/` con su `unit.hcl`, `scripts/sync-common.sh`, `scripts/lock.sh` y la opción en el `infra-<ambiente>.yml` de cada ambiente donde se use.
 
 ## En tu equipo

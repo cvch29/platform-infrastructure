@@ -5,9 +5,3 @@ include "root" {
 include "stack" {
   path = "${dirname(find_in_parent_folders("root.hcl"))}/stacks/identities/unit.hcl"
 }
-
-inputs = {
-  identities = {
-    deploy = ["aks-user", "functions", "apim"]
-  }
-}

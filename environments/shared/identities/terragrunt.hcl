@@ -20,8 +20,4 @@ dependency "registry" {
 
 inputs = {
   scopes = { registry = dependency.registry.outputs.id }
-
-  identities = {
-    ci = ["registry-push"]
-  }
 }
