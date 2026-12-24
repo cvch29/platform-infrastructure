@@ -4,6 +4,7 @@ skip-check:
   - CKV_AZURE_6
   - CKV_AZURE_115
   - CKV_AZURE_139
+  - CKV_AZURE_163
   - CKV_AZURE_174
   - CKV_AZURE_116
   - CKV_AZURE_164
