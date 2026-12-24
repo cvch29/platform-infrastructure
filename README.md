@@ -2,6 +2,8 @@
 
 Infraestructura de Azure por ambiente con **Terragrunt**, y los pipelines que la despliegan. Los recursos se definen con los módulos de [`platform-terraform-modules`](https://github.com/cvch29/platform-terraform-modules).
 
+Login de GitHub Actions a Azure con OIDC (identidades, federated credentials, configuración manual paso a paso, errores frecuentes y opciones con custom properties): [docs/oidc-github-actions.md](docs/oidc-github-actions.md).
+
 ```
 root.hcl                                      state, provider y variables comunes
 stacks/<stack>/                               qué se crea (Terraform)
