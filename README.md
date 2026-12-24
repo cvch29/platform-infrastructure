@@ -9,13 +9,13 @@ root.hcl                                      state, provider y variables comune
 stacks/<stack>/                               qué se crea (Terraform)
 stacks/<stack>/unit.hcl                       de qué otros stacks depende y qué recibe de ellos
 environments/<ambiente>/env.hcl               región, organización y etiquetas
+environments/<ambiente>/terraform.tfvars      valores de todos los stacks del ambiente, un bloque por stack
 environments/<ambiente>/<stack>/terragrunt.hcl qué stack es y lo que recibe de otros stacks; si existe, el stack se despliega en ese ambiente
-environments/<ambiente>/<stack>/terraform.tfvars valores del stack en ese ambiente (tamaños, SKU, redes, nombres)
 policy/                                       políticas OPA sobre cada plan
 scripts/                                      bootstrap, lockfiles y selección de stacks
 ```
 
-Los valores fijos de cada ambiente van en `terraform.tfvars`, que `root.hcl` pasa a Terraform con `-var-file`. En `inputs` de `terragrunt.hcl` queda solo lo que sale de otro stack (`dependency.*`). Una variable va en uno de los dos, nunca partida: si está en ambos, gana el tfvars. Por eso `role_assignments` de `key-vault-backend` en dev y qa sigue en `terragrunt.hcl` (la asignación `ci` usa la identidad de `shared/identities`) y `scopes` de `shared/identities` también.
+Los valores fijos de cada ambiente van en `environments/<ambiente>/terraform.tfvars`, en un bloque con el nombre de la carpeta del stack (`aks = { sku_tier = "Free" ... }`, `key-vault-backend = { ... }`). `root.hcl` lo lee con `read_tfvars_file` y le pasa a cada stack solo su bloque. Van agrupados porque dos stacks pueden usar la misma variable con valores distintos (`key_vault_name` en `key-vault-backend` y `key-vault-mobile`). En `inputs` de `terragrunt.hcl` queda solo lo que sale de otro stack (`dependency.*`). Una variable va en uno de los dos, nunca partida: si está en ambos, gana `terragrunt.hcl`. Un cambio en el tfvars planifica todos los stacks de ese ambiente; los que no cambian salen sin cambios. Por eso `role_assignments` de `key-vault-backend` en dev y qa sigue en `terragrunt.hcl` (la asignación `ci` usa la identidad de `shared/identities`) y `scopes` de `shared/identities` también.
 
 La capa sale de las dependencias: cada una se aplica cuando terminó la anterior.
 
@@ -74,9 +74,9 @@ Si los recursos ya existen en Azure, se adoptan con bloques `import` antes del p
 
 ## Agregar
 
-- **Un stack a un ambiente**: crear `environments/<ambiente>/<stack>/terragrunt.hcl` (los `include` y las dependencias) y su `terraform.tfvars` con los valores.
-- **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` en `environments/<ambiente>/workload-identities/terraform.tfvars` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos, con el nombre completo en Key Vault, prefijo incluido: `ms-orders-nodejs--db-password`).
-- **Quien lee secretos del pipeline**: agregar *Key Vault Secrets User* en `role_assignments` de `environments/<ambiente>/key-vault-backend` o `key-vault-mobile` (`terraform.tfvars`, salvo key-vault-backend de dev y qa, donde está en `terragrunt.hcl`). Los nombres coinciden con `keyvault.names` de `platform-workflows/secrets-kv`: si cambian, cambiar los dos.
+- **Un stack a un ambiente**: crear `environments/<ambiente>/<stack>/terragrunt.hcl` (los `include` y las dependencias) y agregar su bloque en `environments/<ambiente>/terraform.tfvars`.
+- **Un microservicio que lee secretos de Key Vault**: agregarlo a `workloads` del bloque `workload-identities` en `environments/<ambiente>/terraform.tfvars` (`namespace`; opcionales `service_account`, si no coincide con `service.name`, y `key_vault_secrets`, para limitar el acceso a esos secretos, con el nombre completo en Key Vault, prefijo incluido: `ms-orders-nodejs--db-password`).
+- **Quien lee secretos del pipeline**: agregar *Key Vault Secrets User* en `role_assignments` de `environments/<ambiente>/key-vault-backend` o `key-vault-mobile` (su bloque en `environments/<ambiente>/terraform.tfvars`, salvo key-vault-backend de dev y qa, donde está en `terragrunt.hcl`). Los nombres coinciden con `keyvault.names` de `platform-workflows/secrets-kv`: si cambian, cambiar los dos.
 - **Un stack nuevo**: carpeta en `stacks/` con su `unit.hcl`, `scripts/sync-common.sh`, `scripts/lock.sh` y la opción en el `infra-<ambiente>.yml` de cada ambiente donde se use.
 
 ## En tu equipo
@@ -124,7 +124,7 @@ Los Key Vault tienen purge protection: quedan en soft-delete 90 días, sin costo
 - **`rg-apim` es compartido**: lo crea dev y qa lo reutiliza, así que dev va primero.
 - **APIM clásico** (`Developer_1` en qa) tarda de 30 a 60 minutos en crearse.
 - **dev y shared van dimensionados para la cuenta de prueba de Azure** (200 USD, 4 vCPU por región):
-  - AKS con un nodo por pool: sistema `Standard_D2als_v6` (2 vCPU, 4 GB) y apps `Standard_D2as_v6` (2 vCPU, 8 GB, para Argo CD, Argo Rollouts, Istio y Prometheus); la serie B no está permitida en la cuenta de prueba; sin zonas y con disco de SO de 30 GB;
+  - AKS: sistema con un nodo `Standard_D2als_v6` (2 vCPU, 4 GB) y apps de 1 a 3 nodos `Standard_D2as_v6` (2 vCPU, 8 GB, para Argo CD, Argo Rollouts, Istio y Prometheus) con el cluster autoscaler; la serie B no está permitida en la cuenta de prueba; sin zonas y con disco de SO de 30 GB;
   - APIM `Consumption_0` sin VNet;
   - Functions sin plan de App Service: el bloque `module "plan"` de `stacks/functions` está comentado porque la cuenta de prueba no tiene cuota para `Y1` ni `B1`; el stack solo crea `rg-func-<ambiente>`;
   - Log Analytics con tope de 0,2 GB al día;

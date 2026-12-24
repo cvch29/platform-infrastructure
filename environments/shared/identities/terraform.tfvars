@@ -1,3 +1,0 @@
-identities = {
-  ci = ["registry-push"]
-}

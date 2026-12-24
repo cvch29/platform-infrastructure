@@ -3,17 +3,12 @@ locals {
   environment = local.path[1]
   stack       = local.path[2]
   env         = read_terragrunt_config("${get_terragrunt_dir()}/../env.hcl").locals
+  values_file = "${get_terragrunt_dir()}/../terraform.tfvars"
+  values      = fileexists(local.values_file) ? jsondecode(read_tfvars_file(local.values_file)) : {}
 }
 
 terraform_binary              = "terraform"
 terragrunt_version_constraint = "~> 1.2"
-
-terraform {
-  extra_arguments "tfvars" {
-    commands           = get_terraform_commands_that_need_vars()
-    optional_var_files = ["${get_terragrunt_dir()}/terraform.tfvars"]
-  }
-}
 
 remote_state {
   backend = "azurerm"
@@ -44,7 +39,7 @@ generate "provider" {
   EOT
 }
 
-inputs = merge(local.env, {
+inputs = merge(local.env, lookup(local.values, local.stack, {}), {
   environment     = local.environment
   subscription_id = get_env("ARM_SUBSCRIPTION_ID", "")
   tenant_id       = get_env("ARM_TENANT_ID", "")
