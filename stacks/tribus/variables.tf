@@ -108,10 +108,15 @@ variable "key_vault_prefix" {
 }
 
 variable "key_vault_public_network_access" {
-  description = "Key Vault de tribu accesibles desde cualquier IP (solo para pruebas)."
+  description = "Key Vault de tribu accesibles desde cualquier IP (solo para pruebas en dev)."
   type        = bool
   default     = false
   nullable    = false
+
+  validation {
+    condition     = !var.key_vault_public_network_access || var.environment == "dev"
+    error_message = "key_vault_public_network_access solo se permite en dev."
+  }
 }
 
 variable "key_vault_allowed_ip_ranges" {
