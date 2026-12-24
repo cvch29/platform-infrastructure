@@ -4,7 +4,7 @@ locals {
   stack       = local.path[2]
   env         = read_terragrunt_config("${get_terragrunt_dir()}/../env.hcl").locals
   values_file = "${get_terragrunt_dir()}/../terraform.tfvars"
-  values      = fileexists(local.values_file) ? jsondecode(read_tfvars_file(local.values_file)) : {}
+  values      = jsondecode(fileexists(local.values_file) ? read_tfvars_file(local.values_file) : "{}")
 }
 
 terraform_binary              = "terraform"
