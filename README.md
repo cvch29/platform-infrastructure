@@ -109,6 +109,7 @@ En los pipelines, `shared/azure-login` recibe `AZURE_GH_IDENTITIES`, lee tribu, 
 
 **Reglas**
 
+- Requisito único: `tribu`, `squad` y `dominio` habilitadas para el token OIDC en la configuración de Actions OIDC de la organización (admin de la org). Sin eso, GitHub rechaza la plantilla del subject (*not opted-in for OIDC token inclusion*).
 - La tribu va en minúscula, sin guiones y con 13 caracteres como máximo: `kv-ncd-<tribu>-prd` no puede pasar de 24.
 - La baja de la última identidad de una tribu en un ambiente se rechaza: el Key Vault tiene `prevent_destroy` y la protección de purga reserva su nombre 90 días.
 - Agregar una tribu o un squad es un PR a `catalog/tribus.json`; agregar un dominio, a `catalog/dominios.json` y a los valores permitidos de la custom property (`workflows-self-service-github-org-custom-properties` en `platform-workflows`).
