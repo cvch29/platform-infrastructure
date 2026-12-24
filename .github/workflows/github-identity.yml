@@ -90,7 +90,7 @@ jobs:
           client-id: ${{ vars.PLATFORM_APP_CLIENT_ID }}
           private-key: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          permission-administration: write
+          permission-actions: write
           permission-organization-custom-properties: read
       - name: Plantilla del subject
         uses: cvch29/platform-actions/self-service/github-oidc-subject@main
