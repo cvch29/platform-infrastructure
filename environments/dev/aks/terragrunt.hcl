@@ -7,7 +7,7 @@ include "stack" {
 }
 
 inputs = {
-  admin_group_object_ids = ["00000000-0000-0000-0000-000000000000"]
+  admin_group_object_ids = ["74f6e75b-45f4-47ff-ba18-733fd6f2c532"]
   sku_tier               = "Free"
   zones                  = []
 
