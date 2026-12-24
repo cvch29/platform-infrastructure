@@ -107,6 +107,13 @@ variable "key_vault_prefix" {
   }
 }
 
+variable "key_vault_public_network_access" {
+  description = "Key Vault de tribu accesibles desde cualquier IP (solo para pruebas)."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "key_vault_allowed_ip_ranges" {
   description = "IPs públicas con acceso a los Key Vault de tribu. Vacío = solo private endpoint."
   type        = list(string)

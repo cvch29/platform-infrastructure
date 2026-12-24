@@ -29,6 +29,7 @@ module "key_vault" {
   location                   = var.location
   tenant_id                  = var.tenant_id
   allowed_ip_ranges          = var.key_vault_allowed_ip_ranges
+  public_network_access      = var.key_vault_public_network_access
   log_analytics_workspace_id = var.log_analytics_workspace_id
   tags                       = merge(local.tags, { tribu = each.key })
 

@@ -62,8 +62,9 @@ key-vault-mobile = {
 }
 
 tribus = {
-  key_vault_prefix          = "kv-ncd"
-  devsecops_group_object_id = "74f6e75b-45f4-47ff-ba18-733fd6f2c532"
+  key_vault_prefix                = "kv-ncd"
+  devsecops_group_object_id       = "74f6e75b-45f4-47ff-ba18-733fd6f2c532"
+  key_vault_public_network_access = true
 }
 
 workload-identities = {
