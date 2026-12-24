@@ -7,7 +7,8 @@ include "stack" {
 }
 
 inputs = {
-  publisher_name  = "Mi Organización"
-  publisher_email = "devsecops@mi-dominio.com"
-  apim_sku_name   = "Developer_1"
+  publisher_name        = "Mi Organización"
+  publisher_email       = "devsecops@mi-dominio.com"
+  apim_sku_name         = "Consumption_0"
+  apim_vnet_integration = false
 }

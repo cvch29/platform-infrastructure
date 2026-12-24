@@ -7,5 +7,5 @@ include "stack" {
 }
 
 inputs = {
-  function_plan_sku = "EP1"
+  function_plan_sku = "Y1"
 }

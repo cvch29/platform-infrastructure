@@ -39,21 +39,23 @@ variable "zones" {
 variable "system_pool" {
   description = "Node pool de sistema."
   type = object({
-    vm_size = string
-    min     = number
-    max     = number
+    vm_size         = string
+    min             = number
+    max             = number
+    os_disk_size_gb = optional(number)
   })
 }
 
 variable "node_pools" {
   description = "Node pools de usuario (ver módulo aks)."
   type = map(object({
-    vm_size = string
-    min     = number
-    max     = number
-    spot    = optional(bool, false)
-    labels  = optional(map(string), {})
-    taints  = optional(list(string), [])
+    vm_size         = string
+    min             = number
+    max             = number
+    spot            = optional(bool, false)
+    labels          = optional(map(string), {})
+    taints          = optional(list(string), [])
+    os_disk_size_gb = optional(number)
   }))
 }
 

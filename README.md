@@ -90,4 +90,11 @@ terragrunt dag graph --working-dir environments/dev                    # depende
 - **API de AKS pública** (solo Entra ID y RBAC): los runners son de GitHub. Con runners en la VNet, usar `private_cluster_enabled = true`.
 - **Key Vault solo por private endpoint**: los secretos se cargan desde la VNet.
 - **`rg-apim` es compartido**: lo crea dev y qa lo reutiliza, así que dev va primero.
-- **APIM clásico** (`Developer_1` en dev y qa) tarda de 30 a 60 minutos en crearse.
+- **APIM clásico** (`Developer_1` en qa) tarda de 30 a 60 minutos en crearse.
+- **dev y shared van dimensionados para la cuenta de prueba de Azure** (200 USD, 4 vCPU por región):
+  - AKS con un nodo `Standard_B2s` por pool, sin zonas y con disco de SO de 30 GB;
+  - APIM `Consumption_0` sin VNet;
+  - Functions `Y1`;
+  - Log Analytics con tope de 0,2 GB al día;
+  - ACR `Basic`.
+  Con esa cuota cabe un solo AKS, así que qa, prod y tools no se despliegan hasta pasar a pago por uso. Las actualizaciones de nodos de AKS necesitan un nodo extra y pueden fallar por cuota.

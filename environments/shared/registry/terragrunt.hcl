@@ -8,5 +8,5 @@ include "stack" {
 
 inputs = {
   registry_name = "acrcvch29"
-  registry_sku  = "Standard"
+  registry_sku  = "Basic"
 }

@@ -4,7 +4,7 @@ variable "registry_name" {
 }
 
 variable "registry_sku" {
-  description = "Standard | Premium."
+  description = "Basic | Standard | Premium."
   type        = string
   default     = "Standard"
 }

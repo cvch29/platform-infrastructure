@@ -28,7 +28,7 @@ assign() { run az role assignment create --assignee-object-id "$1" --assignee-pr
 RG="rg-infra-$ENVIRONMENT"
 SCOPE="/subscriptions/$SUB"
 run az group create --subscription "$SUB" -n "$RG" -l "$LOCATION" -o none
-for p in Microsoft.Network Microsoft.ContainerService Microsoft.ContainerRegistry Microsoft.KeyVault Microsoft.ApiManagement Microsoft.Web \
+for p in Microsoft.Compute Microsoft.Network Microsoft.ContainerService Microsoft.ContainerRegistry Microsoft.KeyVault Microsoft.ApiManagement Microsoft.Web \
   Microsoft.Storage Microsoft.DBforPostgreSQL Microsoft.ServiceBus Microsoft.OperationalInsights Microsoft.Insights Microsoft.ManagedIdentity \
   Microsoft.Consumption Microsoft.OperationsManagement; do
   run az provider register --subscription "$SUB" -n "$p" -o none

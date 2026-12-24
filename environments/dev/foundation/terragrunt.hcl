@@ -24,5 +24,5 @@ inputs = {
   }
 
   log_retention_days = 30
-  log_daily_quota_gb = 2
+  log_daily_quota_gb = 0.2
 }

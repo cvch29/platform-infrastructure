@@ -37,7 +37,7 @@ variable "publisher_email" {
 }
 
 variable "apim_sku_name" {
-  description = "SKU_capacidad."
+  description = "SKU_capacidad. Consumption_0 exige apim_vnet_integration = false."
   type        = string
   default     = "Developer_1"
 }
