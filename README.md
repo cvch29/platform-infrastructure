@@ -94,7 +94,7 @@ terragrunt dag graph --working-dir environments/dev                    # depende
 - **dev y shared van dimensionados para la cuenta de prueba de Azure** (200 USD, 4 vCPU por región):
   - AKS con un nodo `Standard_B2s` por pool, sin zonas y con disco de SO de 30 GB;
   - APIM `Consumption_0` sin VNet;
-  - Functions `B1` (la cuenta de prueba no tiene cuota para `Y1`);
+  - Functions sin plan de App Service: el bloque `module "plan"` de `stacks/functions` está comentado porque la cuenta de prueba no tiene cuota para `Y1` ni `B1`; el stack solo crea `rg-func-<ambiente>`;
   - Log Analytics con tope de 0,2 GB al día;
   - ACR `Basic`.
   Con esa cuota cabe un solo AKS, así que qa, prod y tools no se despliegan hasta pasar a pago por uso. Las actualizaciones de nodos de AKS necesitan un nodo extra y pueden fallar por cuota.
