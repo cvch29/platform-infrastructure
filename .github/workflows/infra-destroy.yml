@@ -1,0 +1,94 @@
+name: infra-destroy
+run-name: infra-destroy · ${{ inputs.environment }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Ambiente a destruir (all = tools, prod, qa, dev y al final shared)"
+        type: choice
+        options: [dev, qa, prod, tools, shared, all]
+        required: true
+      confirm:
+        description: "Escribe el mismo valor de environment para confirmar"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      environments: ${{ steps.r.outputs.environments }}
+    steps:
+      - name: Confirm
+        id: r
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          [[ "$ENVIRONMENT" =~ ^(dev|qa|prod|tools|shared|all)$ ]] || { echo "::error::environment inválido"; exit 1; }
+          [[ "$CONFIRM" == "$ENVIRONMENT" ]] || { echo "::error::confirm debe ser exactamente $ENVIRONMENT"; exit 1; }
+          if [[ "$ENVIRONMENT" == all ]]; then LIST='["tools","prod","qa","dev","shared"]'; else LIST="[\"$ENVIRONMENT\"]"; fi
+          echo "environments=$LIST" >> "$GITHUB_OUTPUT"
+          echo "### Destroy: $(jq -r 'join(" → ")' <<< "$LIST")" >> "$GITHUB_STEP_SUMMARY"
+
+  destroy:
+    name: ${{ matrix.environment }}
+    needs: resolve
+    runs-on: ${{ vars.RUNNER_INFRA || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        environment: ${{ fromJSON(needs.resolve.outputs.environments) }}
+    environment: infra-${{ matrix.environment }}
+    concurrency:
+      group: infra-${{ matrix.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Validate secrets
+        env:
+          CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          SUB: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          SA: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          [[ -n "$CLIENT_ID" && -n "$SUB" ]] || { echo "::error::Faltan los secrets de Azure en el environment (scripts/bootstrap.sh)"; exit 1; }
+          [[ -n "$SA" ]] || { echo "::error::Falta la variable TFSTATE_STORAGE_ACCOUNT"; exit 1; }
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Azure login
+        uses: cvch29/platform-actions/shared/azure-login@main
+        with:
+          auth-type: oidc
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Destroy
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+          SUB: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          SA: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+          SA_SUB: ${{ vars.TFSTATE_SUBSCRIPTION_ID || secrets.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          set -euo pipefail
+          scripts/destroy.sh --env "$ENVIRONMENT" --subscription "$SUB" --reset-state \
+            --state-account "$SA" --state-subscription "$SA_SUB" --confirm "$ENVIRONMENT" --apply | tee "$RUNNER_TEMP/destroy.log"
+          {
+            echo "### $ENVIRONMENT destruido"
+            echo '```'
+            grep -E '^(#|##) ' "$RUNNER_TEMP/destroy.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

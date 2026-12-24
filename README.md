@@ -85,6 +85,33 @@ terragrunt run --all --working-dir environments/dev -- plan -lock=false # todo e
 terragrunt dag graph --working-dir environments/dev                    # dependencias
 ```
 
+## Destruir
+
+Terraform no destruye estos ambientes: AKS, APIM, ACR y Key Vault llevan `prevent_destroy` y las políticas bloquean borrarlos. `scripts/destroy.sh` borra por resource group con `az`, y lo usan el workflow `infra-destroy` y tu equipo.
+
+Antes de destruir, deshabilitar en Actions los workflows `infra-*` (salvo `infra-destroy`) y `drift-*`, para que un push o el horario no vuelvan a crear nada.
+
+**Workflow `infra-destroy`** (manual): eliges el ambiente o `all` y escribes el mismo valor en `confirm`. Corre con la identidad de apply de cada ambiente (environment `infra-<ambiente>`, con su aprobación), de a uno: tools, prod, qa, dev y shared al final. Borra los resource groups de los stacks y el APIM (purgado), y deja vacíos los states para poder volver a desplegar con `infra-<ambiente>`. shared se niega a borrarse mientras exista otro ambiente. No toca el bootstrap.
+
+**Script, para el desmontaje completo** (cuenta Owner, después del workflow o en su lugar):
+
+```bash
+scripts/destroy.sh --env all --subscription <id> --bootstrap \
+  --state-account <cuenta> --state-subscription <id> --state-resource-group rg-tfstate   # muestra los comandos
+scripts/destroy.sh …  --apply                                                           # los ejecuta, pide confirmar
+```
+
+| Opción | Qué borra |
+| --- | --- |
+| `--env <ambiente>` | Los resource groups de los stacks del ambiente y su APIM (purgado). |
+| `--env all` | Todos los ambientes, de tools a shared, más `NetworkWatcherRG` y `DefaultResourceGroup-*`. |
+| `--reset-state` | Deja vacíos los states de los stacks del ambiente (lo usa el workflow). |
+| `--bootstrap` | Además, las identidades `id-infra-*`, sus roles y el contenedor de state del ambiente. |
+| `--state-resource-group` | Con `--env all --bootstrap`: el resource group del state completo en lugar de cada contenedor. |
+| `--confirm <ambiente>` | Confirma sin preguntar (CI). |
+
+Los Key Vault tienen purge protection: quedan en soft-delete 90 días, sin costo, y sus nombres siguen reservados; para volver a desplegar antes, recuperarlos con `az keyvault recover` o cambiar `key_vault_name`. En GitHub quedan los environments `infra-*` y sus secrets, que se borran a mano.
+
 ## Decisiones que conviene conocer
 
 - **API de AKS pública** (solo Entra ID y RBAC): los runners son de GitHub. Con runners en la VNet, usar `private_cluster_enabled = true`.
